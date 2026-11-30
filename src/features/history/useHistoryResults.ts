@@ -21,7 +21,7 @@ export interface HistoryResultState {
   error: { kind: ApiErrorKind; request: Request } | null;
 }
 
-export function useHistoryResults(urlKey: string, commit: (query: HistoryQuery) => void) {
+export function useHistoryResults(urlKey: string, commit: (query: HistoryQuery, replace: boolean) => void) {
   const [state, setState] = useState<HistoryResultState>({ data: null, dataKey: null, committingKey: null, loading: true, error: null });
   const latestId = useRef(0);
   const busy = useRef(false);
@@ -37,9 +37,13 @@ export function useHistoryResults(urlKey: string, commit: (query: HistoryQuery) 
       const data = await fetchHistory(toHistorySearch(request.query));
       if (id !== latestId.current) return;
       busy.current = false;
-      dataKey.current = queryKey(request.query);
-      setState({ data, dataKey: dataKey.current, committingKey: request.navigate ? dataKey.current : null, loading: false, error: null });
-      if (request.navigate) commitRef.current(request.query);
+      // 마지막 쪽보다 큰 쪽을 요청하면 서버가 마지막 쪽을 돌려준다. URL도 그 쪽으로 맞춘다(기록을 남기지 않고 바꾼다).
+      const query = data.page === request.query.page ? request.query : { ...request.query, page: data.page };
+      const adjusted = query !== request.query;
+      dataKey.current = queryKey(query);
+      const navigate = request.navigate || adjusted;
+      setState({ data, dataKey: dataKey.current, committingKey: navigate ? dataKey.current : null, loading: false, error: null });
+      if (navigate) commitRef.current(query, !request.navigate);
     } catch (cause) {
       if (id !== latestId.current) return;
       busy.current = false;

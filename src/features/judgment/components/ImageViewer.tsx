@@ -14,11 +14,11 @@ const initialView: View = { zoom: 1, x: 0, y: 0 };
 
 // S-04 본 이미지. 확대·이동·검출 위치·초기화를 버튼과 키보드로도 쓸 수 있다(완료 조건 10·11, 핀치 불필요).
 // 마스킹 차단이면 이미지와 함께 모든 조작을 비활성으로 둔다(계획 §4-3).
-export function ImageViewer({ item, device }: { item: Inspection; device: Device | undefined }) {
+export function ImageViewer({ item, device, pastRecord = false }: { item: Inspection; device: Device | undefined; pastRecord?: boolean }) {
   const [view, setView] = useState<View>(initialView);
   const [showDetections, setShowDetections] = useState(true);
   const drag = useRef<{ id: number; startX: number; startY: number; x: number; y: number } | null>(null);
-  const visible = canShowImage(item, device);
+  const visible = canShowImage(item, device, pastRecord);
 
   const zoomBy = (delta: number) => setView(current => {
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current.zoom + delta));
@@ -65,7 +65,7 @@ export function ImageViewer({ item, device }: { item: Inspection; device: Device
           onPointerCancel={endDrag}
         >
           <div className="viewer-canvas" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
-            <MaskedImage item={item} device={device} />
+            <MaskedImage item={item} device={device} pastRecord={pastRecord} />
             {showDetections && item.detections.map((box, index) => (
               <span
                 key={index}
@@ -77,7 +77,7 @@ export function ImageViewer({ item, device }: { item: Inspection; device: Device
           </div>
         </div>
       ) : (
-        <MaskedImage item={item} device={device} />
+        <MaskedImage item={item} device={device} pastRecord={pastRecord} />
       )}
       <div className="viewer-toolbar" aria-label="이미지 조작">
         <Button onClick={() => zoomBy(ZOOM_STEP)} disabled={!visible || view.zoom >= MAX_ZOOM} aria-label="확대">확대 +</Button>

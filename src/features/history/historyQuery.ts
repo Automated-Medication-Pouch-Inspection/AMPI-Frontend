@@ -37,11 +37,13 @@ export function normalizeFilters(filters: HistoryFilters): HistoryFilters {
   return filters;
 }
 
-export function parseHistoryQuery(params: URLSearchParams): HistoryQuery {
+/** knownDevices를 주면 그 목록에 없는 장비 ID는 전체 장비(null)로 되돌린다. */
+export function parseHistoryQuery(params: URLSearchParams, knownDevices?: readonly string[]): HistoryQuery {
+  const device = params.get('device') || null;
   const page = Number.parseInt(params.get('page') ?? '', 10);
   const filters = normalizeFilters({
     period: pick(periods, params.get('period')) ?? defaultFilters.period,
-    device: params.get('device') || null,
+    device: device && (!knownDevices || knownDevices.includes(device)) ? device : null,
     ai: pick(aiValues, params.get('ai')),
     decision: pick(decisions, params.get('decision')),
     errorType: pick(errorTypes, params.get('errorType')),

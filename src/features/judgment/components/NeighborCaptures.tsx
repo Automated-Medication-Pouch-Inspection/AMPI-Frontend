@@ -10,12 +10,13 @@ interface Props {
   previous: Inspection | undefined;
   next: Inspection | undefined;
   device: Device | undefined;
+  pastRecord: boolean;
   entryState: EntryState;
   onNavigate: (event: MouseEvent<HTMLAnchorElement>, to: string) => void;
 }
 
 // 직전·직후 약포지. 이동해도 진입 정보(state)를 넘겨 복귀 위치를 유지한다.
-export function NeighborCaptures({ previous, next, device, entryState, onNavigate }: Props) {
+export function NeighborCaptures({ previous, next, device, pastRecord, entryState, onNavigate }: Props) {
   const slots = [{ label: '직전 약포지', item: previous }, { label: '직후 약포지', item: next }];
   return (
     <section className="neighbor-grid" aria-label="직전·직후 약포지">
@@ -24,7 +25,7 @@ export function NeighborCaptures({ previous, next, device, entryState, onNavigat
           <h3>{label}{item ? ` · ${item.sequenceNo}` : ''}</h3>
           {item ? (
             <>
-              <MaskedImage item={item} device={device} size="small" />
+              <MaskedImage item={item} device={device} pastRecord={pastRecord} size="small" />
               <div className="capture-meta">
                 <AiResultTag result={item.aiResult} />
                 <span className="muted">{formatTime(item.capturedAt)}</span>

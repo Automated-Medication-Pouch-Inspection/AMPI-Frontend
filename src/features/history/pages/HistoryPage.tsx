@@ -1,5 +1,5 @@
 import { Alert, Button, Skeleton, Table } from 'antd';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { formatDate } from '../../../utils/formatDate';
@@ -19,9 +19,13 @@ export function HistoryPage() {
   usePageTitle('검수 이력');
   const devices = useDevices();
   const [params, setParams] = useSearchParams();
-  const applied = parseHistoryQuery(params);
+  const applied = parseHistoryQuery(params, devices.map(device => device.id));
   const urlKey = queryKey(applied);
-  const commit = useCallback((query: HistoryQuery) => setParams(toSearchParams(query)), [setParams]);
+  const commit = useCallback((query: HistoryQuery, replace: boolean) => setParams(toSearchParams(query), { replace }), [setParams]);
+  // 알 수 없는 값을 기본값으로 되돌렸으면 주소창도 정리된 조건으로 바꾼다(기록을 남기지 않는다).
+  useEffect(() => {
+    if (params.toString() !== urlKey) setParams(new URLSearchParams(urlKey), { replace: true });
+  }, [params, urlKey, setParams]);
   const { result, loading, error, run, retry } = useHistoryResults(urlKey, commit);
   const currentUrl = `/history${urlKey ? `?${urlKey}` : ''}`;
   const submit = (filters: HistoryFilters) => run({ ...filters, page: 1 });
