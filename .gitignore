@@ -12,3 +12,8 @@ generated_images/
 *.log
 .vscode/
 .idea/
+
+# Playwright 하네스 산출물
+test-results/
+playwright-report/
+blob-report/

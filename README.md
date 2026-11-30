@@ -44,12 +44,13 @@ npm run dev
 
 `npm run build`: 타입 검사 후 배포 파일 생성, `npm run preview`: 빌드 결과 확인.
 `npm run lint`: 코드 규칙 검사, `npm run typecheck`: 타입 검사.
+`npm run test:e2e`: 화면 흐름·접근성 자동 검사(처음 한 번 `npx playwright install chromium`). 자세한 내용은 [docs/harness.md](docs/harness.md).
 잠금 파일이 있는 상태에서 동일한 의존성을 설치하려면 `npm ci`를 사용합니다.
 
 ## 작업 방식
 
 - GitHub 저장소에 처음 올리는 한 번만 `main`에 직접 push합니다. 그 이후로는 `main`에 직접 올리지 않고 작업 브랜치를 만든 뒤 PR로 합칩니다.
-- PR을 올리기 전에 `npm run typecheck`, `npm run lint`, `npm run build`를 통과시킵니다. PR 자동 검사(CI)는 추가 예정입니다(D-009).
+- PR을 올리기 전에 `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:e2e`를 통과시킵니다. 단계가 끝나면 [하네스](docs/harness.md) 순서대로 검토합니다. PR 자동 검사(CI)는 추가 예정입니다(D-009).
 - 화면 동작을 바꾸면 PR 설명에 관련 화면 ID(S-xx)와 기능 ID(V1-xxx), 브라우저에서 확인한 시나리오를 적습니다.
 - 가상 데이터로 확인한 결과와 실제 서버·장비 연동 결과를 구분해 적습니다.
 

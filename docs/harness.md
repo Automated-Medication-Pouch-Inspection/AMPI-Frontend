@@ -1,0 +1,80 @@
+# 프론트엔드 하네스
+
+개발 단계가 끝날 때마다 같은 방법으로 화면을 검증하기 위한 묶음입니다. 자동 검사와 Claude Code 스킬 검토, 두 부분으로 나뉩니다.
+
+## 1. 자동 검사
+
+| 순서 | 명령 | 확인하는 것 |
+|---|---|---|
+| 1 | `npm run typecheck` | 타입 오류 |
+| 2 | `npm run lint` | 코드 규칙 |
+| 3 | `npm run build` | 배포 빌드(antd 500 kB 청크 경고는 알려진 항목) |
+| 4 | `npm run test:e2e` | 화면 흐름(Playwright)과 접근성(axe) |
+
+`npm run test:e2e`는 개발 서버(5173 포트)를 직접 띄웁니다. 이미 떠 있으면 그 서버를 씁니다. 결과 보고서는 `npx playwright show-report`로 열 수 있습니다. 화면을 보면서 돌리려면 `npm run test:e2e:ui`를 씁니다.
+
+### 처음 한 번
+
+```sh
+npm install
+npx playwright install chromium
+```
+
+`npx playwright install`이 어려운 환경에서는 `PW_CHROMIUM_PATH`에 기존 Chromium 실행 파일 경로를 넣고 실행합니다. 버전이 달라도 대부분 동작합니다.
+
+### 파일
+
+| 파일 | 내용 |
+|---|---|
+| `playwright.config.ts` | 개발 서버 실행, PC 1440 폭 프로젝트 |
+| `e2e/fixtures.ts` | 공용 도우미(로딩 대기, antd Select 고르기, 개발용 시연 설정), 모든 테스트의 콘솔 오류 검사 |
+| `e2e/history.spec.ts` | S-05 검수 이력 시나리오 |
+| `e2e/judgment-archive.spec.ts` | 이력에서 연 지난 기록 상세 |
+| `e2e/a11y.spec.ts` | 화면 상태별 axe 검사(WCAG 2.2 AA + best-practice) |
+
+모든 테스트는 가상 데이터 기준입니다. 새로고침하면 개발용 시연 설정이 초기화되므로, 설정을 켠 뒤에는 앱 안에서 이동합니다(`softNavigate`).
+
+### 접근성 검사의 알려진 항목
+
+`e2e/a11y.spec.ts`의 `KNOWN`에 적힌 항목만 통과시키고, 새로 생긴 위반은 실패로 봅니다.
+
+| 규칙 | 대상 | 이유 |
+|---|---|---|
+| color-contrast | `.ant-tag` | AI 결과·판정 태그 대비 부족(1단계부터). 디자인 토큰을 정할 때 고친다 |
+| color-contrast | 비활성 Select | 비활성 컨트롤은 WCAG 대비 기준 예외 |
+| color-contrast | 열린 Select의 선택값 | antd가 드롭다운이 열린 동안 흐리게 그림 |
+| aria-allowed-attr, region | antd 드롭다운 | 라이브러리 내부 마크업 |
+
+알려진 항목을 고치면 `KNOWN`에서도 지웁니다.
+
+### 새 화면을 추가할 때
+
+- 화면마다 `e2e/<화면>.spec.ts`를 만들고, 완료 조건(계획 문서)을 테스트 이름으로 옮깁니다.
+- 주요 상태(기본, 빈 결과, 실패, 비활성)를 `a11y.spec.ts`의 `states`에 추가합니다.
+- 태블릿·모바일 화면을 만들 때 `playwright.config.ts`에 프로젝트를 추가합니다.
+
+## 2. Claude Code 스킬 검토
+
+자동 검사가 잡지 못하는 부분을 Claude Code 스킬로 검토합니다. 결과는 PR 코멘트로 남깁니다.
+
+| 스킬 | 출처 | 검토 내용 |
+|---|---|---|
+| `/code-review` | Claude Code 내장 | 변경분의 버그와 규칙 위반 |
+| `web-design-guidelines` | [vercel-labs/agent-skills](https://skills.sh/vercel-labs/agent-skills/web-design-guidelines) | 웹 인터페이스 규칙(포커스, 폼, 문구, 상태 표시) |
+| `accessibility` | [addyosmani/web-quality-skills](https://skills.sh/addyosmani/web-quality-skills/accessibility) | WCAG 2.2 수동 감사(키보드, 화면 읽기 프로그램) |
+| `vercel-react-best-practices` | vercel-labs/agent-skills | 재렌더링, 번들 크기. Next.js 전용 규칙(RSC 등)은 이 프로젝트에 해당하지 않는다 |
+
+설치(사용자 전역):
+
+```sh
+npx skills add vercel-labs/agent-skills@web-design-guidelines -g -y -a claude-code
+npx skills add vercel-labs/agent-skills@vercel-react-best-practices -g -y -a claude-code
+npx skills add addyosmani/web-quality-skills@accessibility -g -y -a claude-code
+```
+
+## 단계가 끝날 때 순서
+
+1. 자동 검사 1~4를 통과시킨다.
+2. 이번 단계 변경분에 `/code-review`를 돌린다.
+3. 바뀐 화면 파일에 `web-design-guidelines`와 `accessibility` 검토를 돌린다. 성능이 걸리는 변경이면 `vercel-react-best-practices` 검토도 돌린다.
+4. 고친 것과 남긴 것(팀 결정이 필요한 것 포함)을 PR 코멘트로 남긴다.
