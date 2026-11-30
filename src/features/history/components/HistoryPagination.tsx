@@ -37,7 +37,7 @@ export function HistoryPagination({ page, total, pageSize, busy, onChange }: Pro
               <Button
                 type={value === page ? 'primary' : 'default'}
                 aria-current={value === page ? 'page' : undefined}
-                aria-label={`${value}쪽`}
+                aria-label={`${value} 쪽`}
                 aria-disabled={busy || undefined}
                 onClick={() => go(value)}
               >
