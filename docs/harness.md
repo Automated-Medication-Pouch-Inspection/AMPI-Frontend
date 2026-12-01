@@ -27,15 +27,16 @@ npx playwright install chromium
 | 파일 | 내용 |
 |---|---|
 | `playwright.config.ts` | 개발 서버 실행, PC 1440 폭 프로젝트 |
-| `e2e/fixtures.ts` | 공용 도우미(로딩 대기, antd Select 고르기, 개발용 시연 설정), 모든 테스트의 콘솔 오류 검사 |
+| `e2e/fixtures.ts` | 공용 도우미(로딩 대기, antd Select 고르기, 개발용 시연 설정), 모든 테스트의 콘솔 오류 검사, 로그인 세션 미리 넣기(`signedIn`) |
 | `e2e/history.spec.ts` | S-05 검수 이력 시나리오 |
 | `e2e/judgment-archive.spec.ts` | 이력에서 연 지난 기록 상세 |
 | `e2e/live-judgment.spec.ts` | 1단계 실시간 검수 → 판정 회귀 |
 | `e2e/device-alerts.spec.ts` | 3단계 장비·장애 상태와 이상 알림(가상 실시간 이벤트를 개발용 패널로 조작) |
 | `e2e/rejudgment.spec.ts` | 4-1단계 재판정·판정 기록, 동시 판정 충돌, 다른 약사 판정 실시간 반영, 권한 없음(403) |
+| `e2e/auth.spec.ts` | 4-2단계 로그인·비밀번호 재설정·약국 선택·사용자 메뉴·로그아웃, 401 재로그인·403 안내, 자동 로그아웃 |
 | `e2e/a11y.spec.ts` | 화면 상태별 axe 검사(WCAG 2.2 AA + best-practice) |
 
-모든 테스트는 가상 데이터 기준입니다. 새로고침하면 개발용 시연 설정이 초기화되므로, 설정을 켠 뒤에는 앱 안에서 이동합니다(`softNavigate`).
+모든 테스트는 가상 데이터 기준입니다. 4-2단계부터 업무 화면은 로그인이 필요하므로, `fixtures.ts`가 테스트마다 김약사·메디약국 세션을 가상 인증 서버에 한 번 넣어 둡니다. 로그인 화면을 시험할 때는 `test.use({ signedIn: false })`를 씁니다. 새로고침하면 개발용 시연 설정이 초기화되므로, 설정을 켠 뒤에는 앱 안에서 이동합니다(`softNavigate`).
 
 ### 접근성 검사의 알려진 항목
 
