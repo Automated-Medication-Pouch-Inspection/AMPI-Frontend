@@ -1,5 +1,5 @@
 import type { ApiErrorKind } from '../../lib/api/client';
-import type { Decision, ErrorType, Inspection, JudgmentInput } from '../inspections/types';
+import type { Decision, ErrorType, Inspection, Judgment, JudgmentInput } from '../inspections/types';
 
 // S-04 판정 폼의 활성·검증 규칙(순수 함수). 계획 §4-3, D-002.
 
@@ -25,10 +25,30 @@ export function canJudge(item: Inspection) {
   return item.aiResult !== 'match' && !item.judgment;
 }
 
-/** 오류 유형 필수는 계획 §5-2 #8 제안을 따른다(팀 확정 전). */
-export function validate(values: FormValues): FieldError[] {
+/**
+ * 재판정 대상(V1-410): 판정이 있는 건. 오늘·지난 기록 모두(기간 제한은 팀 확인 필요).
+ * 누가 바꿀 수 있는지는 서버가 정한다(403). 화면은 버튼을 숨기지 않는다.
+ */
+export function canRejudge(item: Inspection) {
+  return item.aiResult !== 'match' && Boolean(item.judgment);
+}
+
+/** 재판정 폼의 시작값: 저장된 판정. */
+export function valuesFromJudgment(judgment: Judgment): FormValues {
+  return { decision: judgment.decision, errorType: judgment.errorType, memo: judgment.memo, actionDone: judgment.actionDone ?? false };
+}
+
+/** 전송될 내용 기준으로 같은지 본다(AI 오검출이면 오류 유형·조치 완료는 비교하지 않는다). */
+export function sameJudgment(a: FormValues, b: FormValues) {
+  if (a.decision !== b.decision || a.memo.trim() !== b.memo.trim()) return false;
+  return a.decision !== 'error' || (a.errorType === b.errorType && a.actionDone === b.actionDone);
+}
+
+/** 오류 유형 필수는 계획 §5-2 #8 제안을 따른다(팀 확정 전). 재판정이면 바뀐 내용이 있어야 한다. */
+export function validate(values: FormValues, initial?: FormValues): FieldError[] {
   if (!values.decision) return [{ field: 'decision', message: '실제 오류 또는 AI 오검출을 선택하세요.' }];
   if (values.decision === 'error' && !values.errorType) return [{ field: 'errorType', message: '실제 오류의 오류 유형을 선택하세요.' }];
+  if (initial && sameJudgment(values, initial)) return [{ field: 'decision', message: '저장된 판정과 같습니다. 판정·오류 유형·메모·조치 완료 중 하나를 바꾸거나 변경 취소를 누르세요.' }];
   return [];
 }
 
@@ -38,7 +58,9 @@ export function toInput(values: FormValues, version: number, idempotencyKey: str
   return values.decision === 'error' ? { ...base, errorType: values.errorType, actionDone: values.actionDone } : base;
 }
 
-export function isDirty(values: FormValues) {
+/** 새 판정은 입력이 하나라도 있으면, 재판정은 저장된 판정과 다르면 변경 있음. */
+export function isDirty(values: FormValues, initial?: FormValues) {
+  if (initial) return !sameJudgment(values, initial);
   return Boolean(values.decision || values.errorType || values.memo.trim() || values.actionDone);
 }
 
@@ -46,8 +68,8 @@ export function saveErrorMessage(kind: ApiErrorKind) {
   switch (kind) {
     case 'network': return '네트워크 연결이 끊겨 저장하지 못했습니다. 연결을 확인한 뒤 다시 저장하세요.';
     case 'unauthorized': return '로그인이 만료돼 저장하지 못했습니다. 다시 로그인한 뒤 저장하세요.';
-    case 'forbidden': return '판정 저장 권한이 없습니다. 관리약사에게 권한을 확인하세요.';
-    case 'conflict': return '다른 약사가 먼저 판정을 저장했습니다. 화면을 다시 열어 저장된 판정을 확인하세요.';
+    case 'forbidden': return '이 판정을 저장·변경할 권한이 없습니다. 관리약사에게 권한을 확인하세요.';
+    case 'conflict': return '다른 약사가 먼저 판정을 저장했습니다. 저장된 판정을 확인한 뒤 다시 저장하세요.';
     case 'not-found': return '검수 건을 찾을 수 없어 저장하지 못했습니다. 목록에서 다시 선택하세요.';
     case 'validation': return '입력값을 확인한 뒤 다시 저장하세요.';
     default: return '서버 오류로 저장하지 못했습니다. 잠시 후 다시 저장하세요.';

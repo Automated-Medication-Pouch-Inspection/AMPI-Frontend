@@ -230,3 +230,17 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 /* 알림 카드가 떠 있는 동안 포커스 요소가 카드에 가려지지 않게 한다(WCAG 2.4.11). */
 html:has(.alert-popup) { scroll-padding-bottom: 320px; }
 body:has(.alert-popup) .main-content { padding-bottom: 320px; }
+
+/* 4-1 재판정·동시 판정 */
+.judgment-status-region:focus:not(:focus-visible) { outline: none; }
+.notice-inline.warning { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); }
+.rejudge-row { display: grid; gap: 8px; margin-top: 20px; }
+.rejudge-row .ant-btn { width: 100%; min-height: 48px; }
+.save-row { display: grid; gap: 8px; }
+.judgment-history { margin-top: 20px; }
+.judgment-history h3 { font-size: 15px; margin: 0 0 8px; }
+.judgment-history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.judgment-history-list li { font-variant-numeric: tabular-nums; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.judgment-history-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+/* antd 글자 수 표시 기본색(rgba(0,0,0,.45))은 흰 배경에서 대비 3.4:1이라 본문 보조색으로 바꾼다. */
+.ant-input-textarea-show-count .ant-input-data-count { color: var(--muted); }

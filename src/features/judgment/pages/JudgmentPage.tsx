@@ -1,4 +1,4 @@
-import { Modal, Result } from 'antd';
+import { Button, Modal, Result } from 'antd';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { setLeaveGuard } from '../../../components/ui/leaveGuard';
@@ -6,18 +6,33 @@ import { showNotice } from '../../../components/ui/noticeStore';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { formatTime } from '../../../utils/formatDate';
-import { saveJudgment } from '../../inspections/api';
+import { conflictCurrent, demoPharmacist, saveJudgment } from '../../inspections/api';
 import { decisionLabels, errorTypeLabels } from '../../inspections/constants';
 import { isMaskingBlocked } from '../../inspections/masking';
+import type { Inspection, Judgment } from '../../inspections/types';
 import { findDevice, selectDeviceTimeline, useInspectionStore } from '../../inspections/useInspectionStore';
 import { ImageViewer } from '../components/ImageViewer';
 import { JudgmentForm, type JudgmentFormHandle } from '../components/JudgmentForm';
+import { JudgmentHistory } from '../components/JudgmentHistory';
 import { JudgmentInfo } from '../components/JudgmentInfo';
 import { NeighborCaptures } from '../components/NeighborCaptures';
-import { canJudge, emptyValues, isDirty, saveErrorMessage, toInput, validate, type FieldError, type FormValues } from '../judgmentRules';
+import { canJudge, canRejudge, emptyValues, isDirty, sameJudgment, saveErrorMessage, toInput, validate, valuesFromJudgment, type FieldError, type FormValues } from '../judgmentRules';
 import { useReturnTarget } from '../useReturnTarget';
 
-// S-04 이상 약포지 판정. 직전·직후로 이동하면 id를 key로 줘서 폼을 새 검수 건 기준으로 초기화한다.
+// S-04 이상 약포지 판정과 재판정(V1-405~410). 직전·직후로 이동하면 id를 key로 줘서 폼을 새 검수 건 기준으로 초기화한다.
+//
+// 동시 판정(팀 결정 14·회의 안건 1 임시값): 먼저 저장된 판정을 인정한다. 뒤에 저장하려는 약사는 409를 받고,
+// 현재 판정(판정자·시각·결과)을 본 뒤 "내 판정으로 변경"(재판정) 또는 "저장된 판정 유지"를 고른다.
+
+/** 입력 중인 판정. baseVersion은 입력을 시작할 때 본 서버 version이다(저장 요청에 그대로 보낸다). */
+interface EditSession { kind: 'new' | 'revise'; baseVersion: number; initial?: FormValues }
+
+/** "박약사가 14:33:02에 AI 오검출(정제 부족)로 판정했습니다" 형식. */
+function describeJudgment(judgment: Judgment) {
+  const detail = judgment.errorType ? `${decisionLabels[judgment.decision]}(${errorTypeLabels[judgment.errorType]})` : decisionLabels[judgment.decision];
+  return `${judgment.judgedBy}가 ${formatTime(judgment.judgedAt)}에 ${detail}로 판정했습니다`;
+}
+
 export function JudgmentPage() {
   const { id = '' } = useParams();
   return <JudgmentScreen key={id} id={id} />;
@@ -29,20 +44,42 @@ function JudgmentScreen({ id }: { id: string }) {
   // 검수 이력에서 지난 기록을 열 수도 있다. 지난 기록은 모두 판정이 끝난 읽기 전용 데이터다.
   const pastRecord = !inspections.some(row => row.id === id);
   const source = pastRecord ? archive : inspections;
-  const item = source.find(row => row.id === id);
+  const storeItem = source.find(row => row.id === id);
+  // 409 응답으로 받은 현재 판정. 실시간 이벤트가 아직 오지 않았어도 화면은 서버의 최신 판정을 보여 준다.
+  const [conflictItem, setConflictItem] = useState<Inspection | null>(null);
+  const item = conflictItem && (!storeItem || conflictItem.version > storeItem.version) ? conflictItem : storeItem;
   const device = item ? findDevice(devices, item.deviceId) : undefined;
   const { target, entryState } = useReturnTarget();
   const navigate = useNavigate();
   const [modal, modalHolder] = Modal.useModal();
 
+  const [edit, setEdit] = useState<EditSession | null>(null);
   const [values, setValues] = useState<FormValues>(emptyValues);
   const [fieldErrors, setFieldErrors] = useState<FieldError[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [conflictOpen, setConflictOpen] = useState(false);
+  const [seenVersion, setSeenVersion] = useState(item?.version);
   const savingRef = useRef(false);
   const formRef = useRef<JudgmentFormHandle>(null);
-  const editable = item ? canJudge(item) : false;
-  const dirty = editable && isDirty(values);
+  const rejudgeButtonRef = useRef<HTMLButtonElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
+
+  // 아직 입력하지 않은 새 판정 폼은 서버 상태를 따라간다(다른 약사가 판정하면 보기로 바뀐다).
+  // 입력을 시작하면(edit) 그 시점의 version에 고정하고, 이후 다른 약사의 저장은 안내만 한다.
+  const active: EditSession | null = edit ?? (item && canJudge(item) ? { kind: 'new', baseVersion: item.version } : null);
+  const revising = active?.kind === 'revise';
+  const dirty = active !== null && isDirty(values, active.initial);
+  // 충돌 확인 창이 떠 있는 동안에는 같은 내용을 창에서 보여 주므로 안내를 겹쳐 띄우지 않는다.
+  const changedElsewhere = Boolean(edit && item?.judgment && item.version !== edit.baseVersion && !saving && !conflictOpen);
+
+  // 보기 화면에서 다른 약사의 판정이 실시간으로 들어오면 알린다(렌더 중 파생 상태 갱신).
+  if (item && item.version !== seenVersion) {
+    setSeenVersion(item.version);
+    // 같은 계정의 다른 탭에서 저장한 경우도 알린다(이 화면이 저장했다면 이미 이동했다).
+    if (!edit && !saving && item.judgment) setStatus(`${describeJudgment(item.judgment)}.`);
+  }
 
   // 저장하지 않은 입력이 있으면 새로고침·탭 닫기 전에 경고한다.
   useEffect(() => {
@@ -54,8 +91,10 @@ function JudgmentScreen({ id }: { id: string }) {
 
   function confirmLeave(proceed: () => void) {
     modal.confirm({
-      title: savingRef.current ? '판정을 저장하는 중입니다' : '저장하지 않은 판정이 있습니다',
-      content: '이동하면 입력한 내용이 사라지고 이 약포지는 미확인으로 남습니다.',
+      title: savingRef.current ? '판정을 저장하는 중입니다' : revising ? '저장하지 않은 판정 변경이 있습니다' : '저장하지 않은 판정이 있습니다',
+      content: revising
+        ? '이동하면 변경한 내용이 사라지고 저장된 판정은 그대로 남습니다.'
+        : '이동하면 입력한 내용이 사라지고 이 약포지는 미확인으로 남습니다.',
       okText: '저장하지 않고 이동',
       cancelText: '계속 입력',
       onOk: proceed,
@@ -96,32 +135,115 @@ function JudgmentScreen({ id }: { id: string }) {
   const blocked = isMaskingBlocked(item, device, pastRecord);
 
   function updateValues(patch: Partial<FormValues>) {
+    if (!edit && active) setEdit(active);
+    setStatus(null);
     setValues(current => ({ ...current, ...patch }));
     setFieldErrors(current => current.filter(error => !(error.field in patch) && !(patch.decision && error.field === 'errorType' && patch.decision !== 'error')));
     setSaveError(null);
   }
 
-  async function handleSave() {
-    if (!item || savingRef.current) return; // 저장 중 재요청 무시(완료 조건 5)
-    const errors = validate(values);
+  /** 재판정 시작. base는 확인 창에 보여 준 판정이다. 그 사이 바뀌었으면 저장할 때 409로 다시 확인한다. */
+  function startRevise(base: Inspection) {
+    const initial = valuesFromJudgment(base.judgment!);
+    setEdit({ kind: 'revise', baseVersion: base.version, initial });
+    setValues(initial);
+    setFieldErrors([]);
+    setSaveError(null);
+    setStatus(null);
+    requestAnimationFrame(() => formRef.current?.focusField('decision'));
+  }
+
+  /** V1-410: 다른 약사의 판정은 판정자를 보여 준 뒤 재확인한다. 내 판정은 바로 수정한다(임시값). */
+  function requestRevise() {
+    if (!item?.judgment) return;
+    const base = item;
+    const judgment = item.judgment;
+    if (judgment.judgedBy === demoPharmacist) { startRevise(base); return; }
+    modal.confirm({
+      title: '다른 약사의 판정을 변경할까요?',
+      content: `${describeJudgment(judgment)}. 변경하면 기존 판정은 판정 기록에 남습니다.`,
+      okText: '판정 변경',
+      cancelText: '취소',
+      // 다른 약사의 판정을 바꾸는 쪽은 Enter 한 번으로 실행되지 않게 안전한 버튼에 처음 포커스를 둔다(WCAG 3.3.4).
+      autoFocusButton: 'cancel',
+      onOk: () => startRevise(base),
+    });
+  }
+
+  function exitEdit() {
+    setEdit(null);
+    setValues(emptyValues);
+    setFieldErrors([]);
+    setSaveError(null);
+  }
+
+  function cancelRevise() {
+    const exit = () => { exitEdit(); requestAnimationFrame(() => rejudgeButtonRef.current?.focus()); };
+    if (!dirty) { exit(); return; }
+    modal.confirm({ title: '변경한 내용을 버릴까요?', content: '저장된 판정은 그대로 남습니다.', okText: '변경 버리기', cancelText: '계속 수정', autoFocusButton: 'cancel', onOk: exit });
+  }
+
+  /** 409: 먼저 저장된 판정을 보여 주고 고르게 한다. */
+  function showConflict(current: Inspection) {
+    const judgment = current.judgment!;
+    setConflictItem(current);
+    setSeenVersion(current.version);
+    const keepSaved = (message: string) => {
+      exitEdit();
+      setStatus(message);
+      requestAnimationFrame(() => statusRef.current?.focus());
+    };
+    // 내 입력이 먼저 저장된 판정과 같으면 바꿀 것이 없다.
+    if (sameJudgment(values, valuesFromJudgment(judgment))) {
+      keepSaved(`${describeJudgment(judgment)}. 입력한 판정과 같아 따로 저장하지 않았습니다.`);
+      return;
+    }
+    setConflictOpen(true);
+    modal.confirm({
+      title: '다른 약사가 먼저 판정했습니다',
+      content: (
+        <>
+          <p>{describeJudgment(judgment)}.</p>
+          <p>내 판정으로 바꿀까요? 바꾸면 {judgment.judgedBy}의 판정은 판정 기록에 남습니다.</p>
+        </>
+      ),
+      okText: '내 판정으로 변경',
+      cancelText: '저장된 판정 유지',
+      // 다른 약사의 판정을 바꾸는 쪽은 Enter 한 번으로 실행되지 않게 안전한 버튼에 처음 포커스를 둔다(WCAG 3.3.4).
+      autoFocusButton: 'cancel',
+      afterClose: () => setConflictOpen(false),
+      onOk: () => {
+        setEdit({ kind: 'revise', baseVersion: current.version, initial: valuesFromJudgment(judgment) });
+        void handleSave(current.version);
+      },
+      onCancel: () => keepSaved(`${judgment.judgedBy}의 판정을 유지했습니다. 입력한 내용은 저장하지 않았습니다.`),
+    });
+  }
+
+  /** override: 충돌 확인 뒤 다시 보낼 때의 서버 version. 이때는 재판정으로 저장한다. */
+  async function handleSave(override?: number) {
+    if (!item || !active || savingRef.current) return; // 저장 중 재요청 무시(완료 조건 5)
+    const errors = override === undefined ? validate(values, active.initial) : [];
     setFieldErrors(errors);
     if (errors.length) {
       formRef.current?.focusField(errors[0].field);
       return;
     }
+    const revised = override !== undefined || active.kind === 'revise';
     savingRef.current = true;
     setSaving(true);
     setSaveError(null);
+    setStatus(null);
     try {
-      const result = await saveJudgment(item.id, toInput(values, item.version, crypto.randomUUID()));
+      const result = await saveJudgment(item.id, toInput(values, override ?? active.baseVersion, crypto.randomUUID()));
       const saved = result.inspection.judgment!;
       const parts = [
-        `${item.deviceName} ${item.sequenceNo} 판정이 저장됐습니다`,
+        revised ? `${item.deviceName} ${item.sequenceNo} 판정을 변경했습니다` : `${item.deviceName} ${item.sequenceNo} 판정이 저장됐습니다`,
         decisionLabels[saved.decision],
         saved.errorType ? errorTypeLabels[saved.errorType] : null,
         saved.judgedBy,
         formatTime(saved.judgedAt),
-        `미확인 ${result.unconfirmedCount}건 남음`,
+        revised ? null : `미확인 ${result.unconfirmedCount}건 남음`,
       ];
       savingRef.current = false;
       showNotice(parts.filter(Boolean).join(' · '), target.pathname);
@@ -129,10 +251,22 @@ function JudgmentScreen({ id }: { id: string }) {
     } catch (cause) {
       savingRef.current = false;
       setSaving(false);
+      const current = conflictCurrent(cause);
+      if (current?.judgment) { showConflict(current); return; }
+      if (current) {
+        // 판정 없이 version만 바뀐 충돌: 최신 version으로 맞춰 다시 저장할 수 있게 한다(같은 409 반복 방지).
+        setConflictItem(current);
+        setSeenVersion(current.version);
+        setEdit(session => session && { ...session, baseVersion: current.version });
+      }
       setSaveError(saveErrorMessage(cause instanceof ApiError ? cause.kind : 'server'));
       requestAnimationFrame(() => formRef.current?.focusSaveError());
     }
   }
+
+  const statusText = changedElsewhere && item?.judgment
+    ? `${describeJudgment(item.judgment)}. 입력한 내용은 그대로 있습니다. 저장하면 판정을 바꿀지 다시 확인합니다.`
+    : status;
 
   return (
     <div className="screen-stack">
@@ -167,18 +301,28 @@ function JudgmentScreen({ id }: { id: string }) {
         <section className="panel" aria-labelledby="judgment-title">
           <h2 id="judgment-title">약사 판정</h2>
           <JudgmentInfo item={item} />
-          {editable ? (
+          <div ref={statusRef} tabIndex={-1} role="status" className="judgment-status-region" data-testid="judgment-status">
+            {statusText && <p className={changedElsewhere ? 'notice-inline warning' : 'notice-inline'}>{statusText}</p>}
+          </div>
+          {active ? (
             <>
+              {revising && <p className="notice-inline">판정을 변경합니다. 저장하면 기존 판정은 판정 기록에 남습니다.</p>}
               {blocked && <p className="notice-inline">이미지가 차단된 건입니다. 실물 약포지를 직접 확인한 뒤 판정하세요.</p>}
-              <JudgmentForm ref={formRef} values={values} onChange={updateValues} fieldErrors={fieldErrors} saving={saving} saveError={saveError} onSave={handleSave} />
+              <JudgmentForm ref={formRef} values={values} onChange={updateValues} fieldErrors={fieldErrors} saving={saving} saveError={saveError} onSave={() => void handleSave()} revising={revising} onCancel={cancelRevise} />
             </>
+          ) : canRejudge(item) ? (
+            <div className="rejudge-row">
+              <Button ref={rejudgeButtonRef} size="large" onClick={requestRevise}>판정 변경</Button>
+              <p className="muted small">
+                {item.judgment!.judgedBy === demoPharmacist
+                  ? '판정을 바꾸면 기존 판정은 판정 기록에 남습니다.'
+                  : `${item.judgment!.judgedBy}의 판정입니다. 변경하기 전에 다시 확인합니다. 기존 판정은 판정 기록에 남습니다.`}
+              </p>
+            </div>
           ) : (
-            <p className="notice-inline" role="note">
-              {item.aiResult === 'match'
-                ? 'AI가 개수 일치로 본 약포지입니다. 약사 판정 대상이 아닙니다.'
-                : '이미 판정된 약포지입니다. 판정 변경(재판정)은 이후 단계에서 제공합니다.'}
-            </p>
+            <p className="notice-inline" role="note">AI가 개수 일치로 본 약포지입니다. 약사 판정 대상이 아닙니다.</p>
           )}
+          <JudgmentHistory item={item} />
           <p className="muted small">시연 데이터로만 저장되며 새로고침하면 초기화됩니다.</p>
         </section>
       </div>
