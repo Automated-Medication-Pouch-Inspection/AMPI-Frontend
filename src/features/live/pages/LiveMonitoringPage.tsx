@@ -11,7 +11,7 @@ import { UnconfirmedList } from '../components/UnconfirmedList';
 // S-03 실시간 검수. 장비 실제 제어는 장비 연동 후 제공한다(계획 §4-3).
 export function LiveMonitoringPage() {
   usePageTitle('실시간 검수');
-  const { inspections, devices } = useInspectionStore();
+  const { inspections, devices, realtime } = useInspectionStore();
   const [deviceId, setDeviceId] = useState(devices[0].id);
   const device = devices.find(item => item.id === deviceId) ?? devices[0];
   const timeline = selectDeviceTimeline(inspections, device.id).reverse();
@@ -60,7 +60,7 @@ export function LiveMonitoringPage() {
       </section>
 
       <div className="live-grid">
-        <LatestCapture device={device} latest={timeline[0]} />
+        <LatestCapture device={device} latest={timeline[0]} link={realtime.link} lastEventAt={realtime.lastEventAt} />
         <RecentTimeline device={device} items={timeline.slice(0, 8)} />
       </div>
 

@@ -28,7 +28,10 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .brand { font-size: 22px; font-weight: 700; }
 .product-name { font-weight: 650; white-space: nowrap; }
 .topbar-right { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 14px; white-space: nowrap; }
-.device-summary.warn { color: var(--danger); font-weight: 600; }
+.device-summary.warn { color: var(--warn); font-weight: 600; }
+.device-summary.danger { color: var(--danger); font-weight: 600; }
+.sound-toggle { min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.sound-toggle.off { color: var(--muted); text-decoration: line-through; }
 .unconfirmed-badge { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 16px; background: var(--danger-bg); color: var(--danger); font-weight: 600; }
 .unconfirmed-badge b { font-variant-numeric: tabular-nums; }
 .avatar { border-radius: 50%; background: #e7edf8; color: var(--primary); width: 36px; height: 36px; display: grid; place-items: center; font-weight: 700; }
@@ -185,3 +188,41 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .history-pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
 .history-pagination ul { display: flex; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .history-pagination .ant-btn { min-width: 44px; min-height: 44px; }
+
+/* 3단계: 장비·장애 상태, 이상 알림 */
+.device-banner-region:empty { display: none; }
+.device-banner-region { display: grid; gap: 8px; }
+.device-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 12px 16px; border-radius: 8px; border: 1px solid; border-left-width: 6px; }
+.device-banner > div { display: grid; gap: 2px; }
+.device-banner strong { font-size: 15px; }
+.device-banner.stopped { display: grid; gap: 2px; background: var(--danger-bg); border-color: #ffa39e; border-left-color: var(--danger); color: var(--danger); }
+.device-banner.recovered { background: var(--warn-bg); border-color: var(--warn-border); border-left-color: var(--warn); color: var(--warn); }
+.component-row { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.component-chip { display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border-radius: 12px; font-size: 13px; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+.component-chip.ok b { color: var(--ok); }
+.component-chip.warning { border-color: var(--warn-border); background: var(--warn-bg); }
+.component-chip.warning b { color: var(--warn); }
+.component-chip.disconnected { border-color: #ffa39e; background: var(--danger-bg); }
+.component-chip.disconnected b { color: var(--danger); }
+.component-chip.waiting b { color: var(--muted); }
+.device-note { flex-basis: 100%; color: var(--warn); font-weight: 600; }
+.capture-status { margin: -6px 0 12px; font-weight: 600; }
+.capture-status.ok { color: var(--ok); }
+.capture-status.warn { color: var(--warn); }
+.capture-status.danger { color: var(--danger); }
+.capture-stale { opacity: .55; }
+.dev-subtitle { margin: 12px 0 0; }
+.dev-device { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; display: grid; gap: 6px; }
+.dev-device legend { font-weight: 600; padding: 0 4px; }
+.dev-row.wrap { flex-wrap: wrap; }
+.alert-layer { position: fixed; right: 24px; bottom: 24px; z-index: 30; width: min(400px, calc(100vw - 32px)); }
+.alert-popup { display: grid; gap: 12px; padding: 16px 18px; background: var(--surface); border: 2px solid var(--danger); border-radius: 12px; box-shadow: 0 12px 32px rgba(23, 43, 77, .22); }
+.alert-popup-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.alert-popup h2 { font-size: 16px; color: var(--danger); }
+.alert-popup-body { display: grid; gap: 8px; }
+.alert-popup-detail { margin: 0; line-height: 1.5; }
+.alert-no-image { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--danger-bg); color: var(--danger); font-size: 13px; }
+.alert-popup-actions { display: flex; gap: 8px; }
+.alert-popup-actions .ant-btn { flex: 1; min-height: 44px; }
+#unconfirmed-title:focus { outline: none; }
+#unconfirmed-title:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
