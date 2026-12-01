@@ -152,6 +152,8 @@ test.describe('사용자 메뉴·로그아웃(V1-604)', () => {
     await expect(page.getByTestId('user-menu-info')).toContainText('김약사');
     await expect(page.getByTestId('user-menu-info')).toContainText('kim@medilux.test');
     await expect(page.getByTestId('user-menu-info')).toContainText('관리약사 · 메디약국');
+    // 메뉴가 좁은 아바타 영역에 갇혀 글자 단위로 줄바꿈되지 않아야 한다.
+    expect((await page.getByTestId('user-menu-info').boundingBox())!.width).toBeGreaterThan(150);
     await page.getByRole('menuitem', { name: '약국 변경' }).click();
     await expect(page).toHaveURL(/\/select-pharmacy$/);
     await expect(page.getByRole('button', { name: /메디약국/ })).toContainText('지금 선택됨');

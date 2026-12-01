@@ -36,10 +36,11 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .unconfirmed-badge { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 16px; background: var(--danger-bg); color: var(--danger); font-weight: 600; }
 .unconfirmed-badge b { font-variant-numeric: tabular-nums; }
 .avatar { border: 0; border-radius: 50%; background: var(--primary-bg); color: var(--primary); width: 40px; height: 40px; display: grid; place-items: center; font: inherit; font-weight: 700; cursor: pointer; }
-.user-menu { position: relative; white-space: normal; }
+.user-menu { position: relative; }
+/* 메뉴를 좁은 아바타 영역 안에 그리므로 너비를 내용에 맞춘다. */
+.user-menu .ant-dropdown { width: max-content; min-width: 220px; max-width: 320px; white-space: normal; }
 .avatar:hover { box-shadow: 0 0 0 2px var(--primary); }
 .user-menu-info { display: grid; gap: 2px; padding: 4px 0; color: var(--text); }
-.user-menu-info { max-width: 280px; }
 .user-menu-info span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .idle-countdown { font-variant-numeric: tabular-nums; }
 .topnav { display: flex; gap: 24px; }
