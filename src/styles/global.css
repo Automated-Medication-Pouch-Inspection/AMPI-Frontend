@@ -38,7 +38,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .avatar { border: 0; border-radius: 50%; background: var(--primary-bg); color: var(--primary); width: 40px; height: 40px; display: grid; place-items: center; font: inherit; font-weight: 700; cursor: pointer; }
 .user-menu { position: relative; }
 /* 메뉴를 좁은 아바타 영역 안에 그리므로 너비를 내용에 맞춘다. */
-.user-menu .ant-dropdown { width: max-content; min-width: 220px; max-width: 320px; white-space: normal; }
+.user-menu .ant-dropdown { width: max-content; min-width: 220px; max-width: 320px; white-space: normal; z-index: 900; } /* 모달(자동 로그아웃 경고·만료 창) 아래에 그린다 */
 .avatar:hover { box-shadow: 0 0 0 2px var(--primary); }
 .user-menu-info { display: grid; gap: 2px; padding: 4px 0; color: var(--text); }
 .user-menu-info span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
