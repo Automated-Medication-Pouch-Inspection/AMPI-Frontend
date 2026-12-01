@@ -1,18 +1,17 @@
 import { ApiError } from '../lib/api/client';
-import type { Device, HistoryPage, HistorySearch, Inspection, InspectionId, JudgmentInput, SaveResult } from '../features/inspections/types';
+import type { Device, DeviceComponents, DeviceConnection, DeviceOutage, HistoryPage, HistorySearch, Inspection, InspectionId, JudgmentInput, SaveResult } from '../features/inspections/types';
+import type { RealtimeEvent, RealtimeLinkStatus } from '../features/inspections/realtimeEvents';
 import { DEMO_TODAY, demoArchive, demoDevices, demoInspections, shiftDate } from './inspections';
 
 // 개발 전용 메모리 저장소. 새로고침하면 초기화된다. 서버 연동 시 features/inspections/api.ts가 이 파일 대신 실제 요청을 쓴다.
+// 화면이 보는 장비·세션·마스킹 상태와 새 촬영은 실시간 이벤트(applyRealtimeEvent)로만 바뀐다.
+// 이벤트를 만드는 가상 서버는 mockRealtime.ts에 있다.
 
 export interface DevOptions {
   /** 저장 응답 지연(ms) */
   saveDelayMs: number;
   /** 저장을 서버 오류로 실패시킨다 */
   failSave: boolean;
-  /** 2호기를 오프라인으로 만든다(브라우저 연결과 별개) */
-  device2Offline: boolean;
-  /** 2호기 장비 단위 마스킹 실패 */
-  device2MaskingFailed: boolean;
   /** 이력 조회 응답 지연(ms) */
   historyDelayMs: number;
   /** 이력 조회를 서버 오류로 실패시킨다 */
@@ -28,32 +27,102 @@ export interface MockState {
   dev: DevOptions;
   /** 서버에 실제로 도달한 저장 요청 수(중복 제출 검증용) */
   saveRequestCount: number;
+  /** 장비 연결 중단 구간. 진행 중인 것과 복구된 것(안내를 닫기 전까지)을 모두 담는다. */
+  outages: DeviceOutage[];
+  realtime: RealtimeState;
 }
 
-const DEVICE_2 = 'device-2';
-const OFFLINE_SINCE = '2026-11-25T14:30:30+09:00';
+export interface RealtimeState {
+  link: RealtimeLinkStatus;
+  /** 마지막으로 받은 이벤트의 순서 번호 */
+  lastSeq: number;
+  /** 마지막으로 받은 이벤트의 발생 시각. 아직 없으면 null(초기 데이터 기준). */
+  lastEventAt: string | null;
+}
 
-const baseDevices = demoDevices.map(device => ({ ...device }));
-let dev: DevOptions = { saveDelayMs: 800, failSave: false, device2Offline: false, device2MaskingFailed: false, historyDelayMs: 600, failHistory: false };
+let dev: DevOptions = { saveDelayMs: 800, failSave: false, historyDelayMs: 600, failHistory: false };
 let inspections: Inspection[] = demoInspections.map(item => ({ ...item }));
+let devices: Device[] = demoDevices.map(device => ({ ...device, components: { ...device.components }, session: { ...device.session } }));
+let outages: DeviceOutage[] = [];
+let realtime: RealtimeState = { link: 'connected', lastSeq: 0, lastEventAt: null };
 let saveRequestCount = 0;
 const handledKeys = new Map<string, SaveResult>();
 
-function buildDevices(): Device[] {
-  return baseDevices.map(device => device.id !== DEVICE_2 ? device : {
-    ...device,
-    connection: dev.device2Offline ? 'offline' : 'online',
-    offlineSince: dev.device2Offline ? OFFLINE_SINCE : null,
-    maskingStatus: dev.device2MaskingFailed ? 'failed' : 'ok',
-  });
-}
-
-let state: MockState = { inspections, archive: demoArchive, devices: buildDevices(), dev, saveRequestCount };
+let state: MockState = { inspections, archive: demoArchive, devices, dev, saveRequestCount, outages, realtime };
 const listeners = new Set<() => void>();
 
 function emit() {
-  state = { inspections, archive: demoArchive, devices: buildDevices(), dev, saveRequestCount };
+  state = { inspections, archive: demoArchive, devices, dev, saveRequestCount, outages, realtime };
   listeners.forEach(listener => listener());
+}
+
+/** 구성 요소 중 하나라도 끊김이면 검수 불가(V1-203). 연결 대기는 검수 중단으로 보지 않는다. */
+export function connectionOf(components: DeviceComponents): DeviceConnection {
+  const values = Object.values(components);
+  if (values.includes('disconnected')) return 'offline';
+  if (values.includes('waiting')) return 'connecting';
+  return 'online';
+}
+
+function disconnectedParts(components: DeviceComponents) {
+  return (Object.keys(components) as (keyof DeviceComponents)[]).filter(key => components[key] === 'disconnected');
+}
+
+function updateDevice(deviceId: string, update: (device: Device) => Device) {
+  devices = devices.map(device => device.id === deviceId ? update(device) : device);
+}
+
+/**
+ * 실시간 이벤트 반영. 이미 받은 순서 번호는 무시한다(재연결 후 중복 전달 대비).
+ * 서버 연동 시에도 이 규칙(seq 비교, occurredAt을 상태 시각으로 사용)은 유지한다.
+ */
+export function applyRealtimeEvent(event: RealtimeEvent) {
+  if (event.seq <= realtime.lastSeq) return;
+  realtime = { ...realtime, lastSeq: event.seq, lastEventAt: event.occurredAt };
+  switch (event.type) {
+    case 'inspection.created':
+      if (!inspections.some(item => item.id === event.inspection.id)) inspections = [...inspections, event.inspection];
+      break;
+    case 'device.status': {
+      const before = devices.find(device => device.id === event.deviceId);
+      if (!before) break;
+      const components = { ...before.components, ...event.components };
+      const connection = connectionOf(components);
+      const wasOffline = before.connection === 'offline';
+      const isOffline = connection === 'offline';
+      if (!wasOffline && isOffline) {
+        outages = [...outages, { deviceId: before.id, startedAt: event.occurredAt, endedAt: null, causes: disconnectedParts(components), pausedAtRecovery: false }];
+      } else if (wasOffline && isOffline) {
+        outages = outages.map(outage => outage.deviceId === before.id && !outage.endedAt ? { ...outage, causes: disconnectedParts(components) } : outage);
+      } else if (wasOffline && !isOffline) {
+        // 팀 결정 12(임시값): 수동 일시정지 중에 복구되면 세션 상태를 바꾸지 않는다(자동 재개하지 않음).
+        outages = outages.map(outage => outage.deviceId === before.id && !outage.endedAt
+          ? { ...outage, endedAt: event.occurredAt, pausedAtRecovery: before.session.status === 'paused' }
+          : outage);
+      }
+      updateDevice(before.id, device => ({ ...device, components, connection, offlineSince: isOffline ? (device.offlineSince ?? event.occurredAt) : null }));
+      break;
+    }
+    case 'session.status':
+      updateDevice(event.deviceId, device => ({ ...device, sessionNo: event.sessionNo, session: { status: event.status, sessionNo: event.sessionNo, since: event.occurredAt } }));
+      break;
+    case 'masking.status':
+      updateDevice(event.deviceId, device => ({ ...device, maskingStatus: event.status }));
+      break;
+  }
+  emit();
+}
+
+export function setRealtimeLink(link: RealtimeLinkStatus) {
+  if (realtime.link === link) return;
+  realtime = { ...realtime, link };
+  emit();
+}
+
+/** 복구 안내 닫기. 진행 중인 중단은 닫을 수 없다(장비가 복구되어야 사라진다). */
+export function dismissOutage(deviceId: string, startedAt: string) {
+  outages = outages.filter(outage => !(outage.deviceId === deviceId && outage.startedAt === startedAt && outage.endedAt));
+  emit();
 }
 
 export function subscribe(listener: () => void) {
