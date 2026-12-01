@@ -192,6 +192,8 @@ test.describe('3단계 이상 알림', () => {
   test('S-04 입력 중에 알림 확인: 이동 전 확인 창', async ({ page }) => {
     await page.goto('/live');
     await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
+    // 판정 화면이 뜬 뒤에 누른다(실시간 검수의 최근 판정에도 "AI 오검출" 글자가 있다).
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('1호기 · #0142 약포지 판정');
     await page.getByText('AI 오검출', { exact: true }).click();
     await capture(page, '2호기', '이상 가능성');
     await popup(page).getByRole('button', { name: '약포지 확인' }).click();

@@ -21,6 +21,8 @@ const KNOWN: Record<string, { match: string; reason: string }[]> = {
 };
 
 async function expectNoNewViolations(page: Page) {
+  // 모달이 나타나는 애니메이션 중에는 색이 흐려 대비를 잘못 잰다. 애니메이션이 끝난 뒤 검사한다.
+  await expect(page.locator('[class*="-zoom-appear"], [class*="-zoom-enter"], [class*="-fade-appear"], [class*="-fade-enter"], [class*="-zoom-leave"], [class*="-fade-leave"]')).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const unexpected = violations.flatMap(violation => violation.nodes
     .filter(node => {
@@ -109,6 +111,51 @@ test.describe('접근성(axe)', () => {
     await openDevPanel(page);
     await page.getByRole('button', { name: '이상 3건 연속 촬영' }).click();
     await expect(page.getByTestId('alert-popup')).toContainText('3건');
+    await expectNoNewViolations(page);
+  });
+
+  // 4-1단계: 재판정·동시 판정 충돌
+  test('재판정 확인 창(다른 약사 판정)', async ({ page }) => {
+    await page.goto('/inspections/DEMO-008');
+    await page.getByRole('button', { name: '판정 변경' }).click();
+    await expect(page.getByRole('dialog')).toContainText('다른 약사의 판정을 변경할까요?');
+    await expectNoNewViolations(page);
+  });
+
+  test('재판정 폼과 판정 기록', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '다음 저장 직전에 박약사가 먼저 판정(동시 저장)', true);
+    await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('1호기 · #0142 약포지 판정');
+    await page.getByText('AI 오검출', { exact: true }).click();
+    await page.getByRole('button', { name: '판정 저장' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '저장된 판정 유지' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.locator('#main-content').getByRole('button', { name: '판정 변경' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '판정 변경' }).click();
+    await expect(page.getByRole('form', { name: '약사 판정 변경' })).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('동시 판정 충돌 창', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '다음 저장 직전에 박약사가 먼저 판정(동시 저장)', true);
+    await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('1호기 · #0142 약포지 판정');
+    await page.getByText('AI 오검출', { exact: true }).click();
+    await page.getByRole('button', { name: '판정 저장' }).click();
+    await expect(page.getByRole('dialog', { name: '다른 약사가 먼저 판정했습니다' })).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('입력 중 다른 약사 판정 안내', async ({ page }) => {
+    await page.goto('/live');
+    await page.getByRole('link', { name: '2호기 #0126 약포지 확인' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('2호기 · #0126 약포지 판정');
+    await page.getByLabel('메모').fill('확인 중');
+    await openDevPanel(page);
+    await page.getByRole('button', { name: '열린 약포지를 박약사가 판정(실시간)' }).click();
+    await expect(page.locator('.notice-inline.warning')).toBeVisible();
     await expectNoNewViolations(page);
   });
 });
