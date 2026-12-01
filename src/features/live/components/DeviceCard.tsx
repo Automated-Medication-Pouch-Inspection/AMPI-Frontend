@@ -1,4 +1,4 @@
-import { Tag } from 'antd';
+import { StatusTag, type StatusTone } from '../../../components/ui/StatusTag';
 import { formatTime } from '../../../utils/formatDate';
 import { componentLabels, componentStatusLabels, sessionStatusLabels, sessionStatusMessages } from '../../inspections/constants';
 import { disconnectedText } from '../../inspections/deviceStatus';
@@ -13,12 +13,12 @@ interface Props {
 }
 
 const components: DeviceComponent[] = ['camera', 'edge', 'server'];
-const sessionColors: Record<SessionStatus, string> = {
-  inspecting: 'green',
-  'waiting-capture': 'blue',
-  'pattern-missing': 'gold',
-  unreadable: 'orange',
-  paused: 'default',
+const sessionTones: Record<SessionStatus, StatusTone> = {
+  inspecting: 'ok',
+  'waiting-capture': 'info',
+  'pattern-missing': 'caution',
+  unreadable: 'warn',
+  paused: 'neutral',
 };
 
 // 장비 카드(V1-201~203, 303, 309~312). 구성 요소마다 상태를 글자로 함께 적는다(색만으로 구분하지 않음).
@@ -28,10 +28,10 @@ export function DeviceCard({ device, latest, todayCount, selected, onSelect }: P
   const connecting = device.connection === 'connecting';
   const { session } = device;
   const statusTag = offline
-    ? <Tag color="red">검수 중단</Tag>
+    ? <StatusTag tone="danger">검수 중단</StatusTag>
     : connecting
-      ? <Tag>연결 대기</Tag>
-      : <Tag color={sessionColors[session.status]}>{sessionStatusLabels[session.status]}</Tag>;
+      ? <StatusTag tone="neutral">연결 대기</StatusTag>
+      : <StatusTag tone={sessionTones[session.status]}>{sessionStatusLabels[session.status]}</StatusTag>;
   const countText = session.status === 'waiting-capture' ? '촬영 대기' : `오늘 ${todayCount}포 검수`;
   const sessionNote = !offline && !connecting && session.status !== 'inspecting'
     ? `${sessionStatusMessages[session.status]} · ${formatTime(session.since)}부터`
