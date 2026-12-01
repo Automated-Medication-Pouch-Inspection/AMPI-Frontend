@@ -8,13 +8,16 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
   readonly requestId?: string;
+  /** 오류 응답 본문(예: 409의 현재 판정). 형식은 기능별 api.ts가 확인한다. */
+  readonly detail?: unknown;
 
-  constructor(kind: ApiErrorKind, status: number | null, requestId?: string) {
+  constructor(kind: ApiErrorKind, status: number | null, requestId?: string, detail?: unknown) {
     super(`api-error:${kind}`);
     this.name = 'ApiError';
     this.kind = kind;
     this.status = status;
     this.requestId = requestId;
+    this.detail = detail;
   }
 }
 
@@ -34,6 +37,9 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   } catch {
     throw new ApiError('network', null);
   }
-  if (!response.ok) throw new ApiError(kindFromStatus(response.status), response.status, response.headers.get('x-request-id') ?? undefined);
+  if (!response.ok) {
+    const detail: unknown = await response.json().catch(() => undefined);
+    throw new ApiError(kindFromStatus(response.status), response.status, response.headers.get('x-request-id') ?? undefined, detail);
+  }
   return response.json() as Promise<T>;
 }

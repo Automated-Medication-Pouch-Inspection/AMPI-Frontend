@@ -1,5 +1,5 @@
 import { ApiError } from '../lib/api/client';
-import type { Device, DeviceComponents, DeviceConnection, DeviceOutage, HistoryPage, HistorySearch, Inspection, InspectionId, JudgmentInput, SaveResult } from '../features/inspections/types';
+import type { Decision, Device, DeviceComponents, DeviceConnection, DeviceOutage, HistoryPage, HistorySearch, Inspection, InspectionId, Judgment, JudgmentConflict, JudgmentInput, SaveResult } from '../features/inspections/types';
 import type { RealtimeEvent, RealtimeLinkStatus } from '../features/inspections/realtimeEvents';
 import { DEMO_TODAY, demoArchive, demoDevices, demoInspections, shiftDate } from './inspections';
 
@@ -16,6 +16,10 @@ export interface DevOptions {
   historyDelayMs: number;
   /** 이력 조회를 서버 오류로 실패시킨다 */
   failHistory: boolean;
+  /** 다음 저장 요청 직전에 다른 약사(박약사)가 같은 건을 먼저 저장한다(동시 판정 재현). 한 번 쓰면 꺼진다. */
+  raceNextSave: boolean;
+  /** 이미 판정된 건의 재판정을 권한 없음(403)으로 거부한다. 서버 권한 검사 재현용. */
+  forbidRejudge: boolean;
 }
 
 export interface MockState {
@@ -40,19 +44,21 @@ export interface RealtimeState {
   lastEventAt: string | null;
 }
 
-let dev: DevOptions = { saveDelayMs: 800, failSave: false, historyDelayMs: 600, failHistory: false };
+let dev: DevOptions = { saveDelayMs: 800, failSave: false, historyDelayMs: 600, failHistory: false, raceNextSave: false, forbidRejudge: false };
 let inspections: Inspection[] = demoInspections.map(item => ({ ...item }));
+// 지난 기록도 재판정할 수 있으므로(V1-410) 저장소가 사본을 가진다.
+let archive: Inspection[] = demoArchive.map(item => ({ ...item }));
 let devices: Device[] = demoDevices.map(device => ({ ...device, components: { ...device.components }, session: { ...device.session } }));
 let outages: DeviceOutage[] = [];
 let realtime: RealtimeState = { link: 'connected', lastSeq: 0, lastEventAt: null };
 let saveRequestCount = 0;
 const handledKeys = new Map<string, SaveResult>();
 
-let state: MockState = { inspections, archive: demoArchive, devices, dev, saveRequestCount, outages, realtime };
+let state: MockState = { inspections, archive, devices, dev, saveRequestCount, outages, realtime };
 const listeners = new Set<() => void>();
 
 function emit() {
-  state = { inspections, archive: demoArchive, devices, dev, saveRequestCount, outages, realtime };
+  state = { inspections, archive, devices, dev, saveRequestCount, outages, realtime };
   listeners.forEach(listener => listener());
 }
 
@@ -83,6 +89,14 @@ export function applyRealtimeEvent(event: RealtimeEvent) {
     case 'inspection.created':
       if (!inspections.some(item => item.id === event.inspection.id)) inspections = [...inspections, event.inspection];
       break;
+    case 'inspection.judged': {
+      // 다른 약사의 저장. 이미 더 새로운 판정을 갖고 있으면 무시한다.
+      const next = event.inspection;
+      const newer = (item: Inspection) => item.id === next.id && next.version > item.version ? next : item;
+      inspections = inspections.map(newer);
+      archive = archive.map(newer);
+      break;
+    }
     case 'device.status': {
       const before = devices.find(device => device.id === event.deviceId);
       if (!before) break;
@@ -143,6 +157,34 @@ export function countUnconfirmed(items: Inspection[]) {
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** 서버가 가진 검수 건(오늘 + 지난 기록). */
+export function findServerInspection(id: InspectionId) {
+  return inspections.find(item => item.id === id) ?? archive.find(item => item.id === id);
+}
+
+/** 판정 저장 결과(서버 역할). 기존 판정은 judgmentHistory에 쌓고 지우지 않는다(V1-410). */
+export function withJudgment(current: Inspection, judgment: Judgment): Inspection {
+  return {
+    ...current,
+    version: current.version + 1,
+    judgment,
+    judgmentHistory: current.judgment ? [...current.judgmentHistory, current.judgment] : current.judgmentHistory,
+  };
+}
+
+/** 시연용 다른 약사의 판정. 현재 판정과 반대 결과를 고른다. */
+export function otherPharmacistJudgment(current: Inspection, prefer?: Decision): Judgment {
+  const decision: Decision = prefer ?? (current.judgment?.decision === 'false-positive' ? 'error' : 'false-positive');
+  return decision === 'error'
+    ? { decision, errorType: 'missing', memo: '', actionDone: false, judgedBy: '박약사', judgedAt: new Date().toISOString() }
+    : { decision, memo: '', judgedBy: '박약사', judgedAt: new Date().toISOString() };
+}
+
+function replaceInspection(next: Inspection) {
+  inspections = inspections.map(item => item.id === next.id ? next : item);
+  archive = archive.map(item => item.id === next.id ? next : item);
+}
+
 export async function saveJudgment(id: InspectionId, input: JudgmentInput, judgedBy: string): Promise<SaveResult> {
   // 브라우저가 오프라인이면 요청이 서버에 닿지 않는다.
   if (!navigator.onLine) throw new ApiError('network', null);
@@ -153,22 +195,29 @@ export async function saveJudgment(id: InspectionId, input: JudgmentInput, judge
   await wait(dev.saveDelayMs);
   if (!navigator.onLine) throw new ApiError('network', null);
   if (dev.failSave) throw new ApiError('server', 500, 'demo-request');
-  const current = inspections.find(item => item.id === id);
+  let current = findServerInspection(id);
   if (!current) throw new ApiError('not-found', 404);
-  if (current.judgment || current.version !== input.version) throw new ApiError('conflict', 409);
+  if (dev.raceNextSave) {
+    // 동시 판정 재현: 이 요청보다 다른 약사의 요청이 먼저 서버에 도착했다.
+    dev = { ...dev, raceNextSave: false };
+    current = withJudgment(current, otherPharmacistJudgment(current, input.decision === 'error' ? 'false-positive' : 'error'));
+    replaceInspection(current);
+    emit();
+  }
+  // 동시 판정(팀 결정 14 임시값): 요청이 본 version과 서버 version이 다르면 먼저 저장된 판정을 인정하고 현재 판정을 돌려준다.
+  if (current.version !== input.version) throw new ApiError('conflict', 409, undefined, { current } satisfies JudgmentConflict);
+  // 권한은 서버가 검사한다. 화면은 버튼을 숨기지 않고 403을 안내한다.
+  if (current.judgment && dev.forbidRejudge) throw new ApiError('forbidden', 403);
+  if (current.aiResult === 'match') throw new ApiError('validation', 422);
   if (input.decision === 'error' && !input.errorType) throw new ApiError('validation', 422);
-  const saved: Inspection = {
-    ...current,
-    version: current.version + 1,
-    judgment: {
-      decision: input.decision,
-      memo: input.memo,
-      ...(input.decision === 'error' ? { errorType: input.errorType, actionDone: input.actionDone ?? false } : {}),
-      judgedBy,
-      judgedAt: new Date().toISOString(),
-    },
-  };
-  inspections = inspections.map(item => item.id === id ? saved : item);
+  const saved = withJudgment(current, {
+    decision: input.decision,
+    memo: input.memo,
+    ...(input.decision === 'error' ? { errorType: input.errorType, actionDone: input.actionDone ?? false } : {}),
+    judgedBy,
+    judgedAt: new Date().toISOString(),
+  });
+  replaceInspection(saved);
   const result = { inspection: saved, unconfirmedCount: countUnconfirmed(inspections) };
   handledKeys.set(input.idempotencyKey, result);
   emit();
@@ -190,7 +239,7 @@ export async function queryHistory(search: HistorySearch): Promise<HistoryPage> 
   if (dev.failHistory) throw new ApiError('server', 500, 'demo-request');
   const days = periodDays[search.period];
   const range = { from: shiftDate(DEMO_TODAY, days.from), to: shiftDate(DEMO_TODAY, days.to) };
-  const rows = [...demoArchive, ...inspections]
+  const rows = [...archive, ...inspections]
     .filter(item => {
       const date = item.capturedAt.slice(0, 10);
       return date >= range.from && date <= range.to;

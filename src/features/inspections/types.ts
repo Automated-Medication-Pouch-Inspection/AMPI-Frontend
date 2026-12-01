@@ -61,6 +61,9 @@ export interface Inspection {
   detections: Detection[];
   image: { url: string | null; maskingStatus: MaskingStatus };
   judgment: Judgment | null;
+  /** 이전 판정 기록(오래된 것부터). 재판정하면 바뀌기 전 판정이 여기에 쌓이고 지우지 않는다(V1-410 수정 기록 보존). */
+  judgmentHistory: Judgment[];
+  /** 서버가 판정을 저장할 때마다 1 올린다. 저장 요청의 version이 다르면 409(동시 판정 충돌). */
   version: number;
 }
 
@@ -90,6 +93,12 @@ export interface JudgmentInput {
 }
 
 export interface SaveResult { inspection: Inspection; unconfirmedCount: number }
+
+/**
+ * 409 응답 본문(계획 §5-3 "409(충돌, 현재 판정 포함)"). 서버 계약 확정 전 프런트 가정.
+ * 팀 결정 14·회의 안건 1(임시값): 먼저 저장된 판정을 인정하고, 뒤에 저장하려는 약사에게 현재 판정을 보여 준 뒤 재판정 확인을 받는다.
+ */
+export interface JudgmentConflict { current: Inspection }
 
 /** 이력 조회 기간. 기준일은 서버가 정한다(시연은 가상 데이터 기준일). */
 export type HistoryPeriod = 'today' | 'yesterday' | '7d' | '30d';

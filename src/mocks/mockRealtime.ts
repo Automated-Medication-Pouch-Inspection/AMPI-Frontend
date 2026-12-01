@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { RealtimeEvent, RealtimeEventBody, RealtimeHandlers } from '../features/inspections/realtimeEvents';
 import type { AiResult, ComponentStatus, DeviceComponent, DeviceComponents, MaskingStatus, SessionStatus } from '../features/inspections/types';
 import { buildCapture, demoDevices, demoInspections, demoNow, toKstIso } from './inspections';
+import { findServerInspection, otherPharmacistJudgment, withJudgment } from './mockStore';
 
 // 가상 실시간 이벤트 소스(개발 전용). 서버가 보낼 이벤트를 흉내 낸다.
 // - 지연: 이벤트는 eventDelayMs 뒤에 전달된다.
@@ -152,6 +153,18 @@ export function captureOnDevice(deviceId: DeviceId, ai: AiResult): string | null
   patchDevice(deviceId, { nextSeq: device.nextSeq + 1 });
   publish({ type: 'inspection.created', inspection });
   return id;
+}
+
+/**
+ * 다른 약사(박약사)가 다른 PC에서 판정을 저장·변경함. 결과는 inspection.judged 이벤트로 화면에 전달된다.
+ * 시연 한계: 이 파일의 다른 상태와 달리 판정은 화면 저장소(mockStore)가 서버 역할을 같이 하므로,
+ * 서버에 반영되는 시점도 이벤트가 전달되는 시점(eventDelayMs 뒤)이다.
+ */
+export function judgeAsOtherPharmacist(id: string): boolean {
+  const current = findServerInspection(id);
+  if (!current || current.aiResult === 'match') return false;
+  publish({ type: 'inspection.judged', inspection: withJudgment(current, otherPharmacistJudgment(current)) });
+  return true;
 }
 
 export function setAutoCapture(on: boolean) {
