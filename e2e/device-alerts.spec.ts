@@ -175,6 +175,20 @@ test.describe('3단계 이상 알림', () => {
     await expect(page).toHaveURL(/\/inspections\/LIVE-0002$/);
   });
 
+  test('알림 카드가 키보드 포커스를 가리지 않음(WCAG 2.4.11)', async ({ page }) => {
+    await page.goto('/live');
+    await capture(page, '1호기', '이상 가능성');
+    await expect(popup(page)).toBeVisible();
+    const popupTop = (await popup(page).boundingBox())!.y;
+    // 확인이 필요한 약포지 목록의 버튼을 키보드로 차례로 지나가며 카드와 겹치지 않는지 본다.
+    const links = page.getByRole('link', { name: /약포지 확인$/ });
+    for (let index = 0; index < await links.count(); index += 1) {
+      await links.nth(index).focus();
+      const box = (await links.nth(index).boundingBox())!;
+      expect(box.y + box.height, `${index}번째 버튼`).toBeLessThanOrEqual(popupTop);
+    }
+  });
+
   test('S-04 입력 중에 알림 확인: 이동 전 확인 창', async ({ page }) => {
     await page.goto('/live');
     await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();

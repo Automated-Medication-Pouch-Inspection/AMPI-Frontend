@@ -16,7 +16,7 @@ function durationText(outage: DeviceOutage) {
 export function DeviceStatusBanners() {
   const { outages, devices, inspections } = useInspectionStore();
   return (
-    <div role="status" aria-live="assertive" className="device-banner-region" data-testid="device-banners">
+    <div aria-live="assertive" className="device-banner-region" data-testid="device-banners">
       {outages.map(outage => {
         const device = devices.find(item => item.id === outage.deviceId);
         if (!device) return null;

@@ -54,7 +54,7 @@ export function DeviceCard({ device, latest, todayCount, selected, onSelect }: P
         기준 패턴 {session.status === 'pattern-missing' ? '미설정' : device.pattern} · 세션 {session.sessionNo} · {countText}
       </small>
       {offline && (
-        <span className="device-alert" role="note">
+        <span className="device-alert">
           {device.name} 검수가 중단됐습니다 · {device.offlineSince ? formatTime(device.offlineSince) : '—'} {disconnectedText(device)}
           {latest && <> · 마지막 성공 {latest.sequenceNo} ({formatTime(latest.capturedAt)})</>}
         </span>
