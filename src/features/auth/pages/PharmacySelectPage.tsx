@@ -16,7 +16,9 @@ export function PharmacySelectPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const signOut = useSignOut();
-  const returnPath = safeReturnPath((location.state as LoginState | null)?.from);
+  const loginState = location.state as LoginState | null;
+  const returnPath = safeReturnPath(loginState?.from);
+  const returnState = loginState?.fromState ?? null;
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -27,12 +29,12 @@ export function PharmacySelectPage() {
 
   async function choose(pharmacyId: string) {
     if (pendingId) return;
-    if (pharmacyId === session?.pharmacy?.id) { navigate(returnPath, { replace: true }); return; }
+    if (pharmacyId === session?.pharmacy?.id) { navigate(returnPath, { replace: true, state: returnState }); return; }
     setPendingId(pharmacyId);
     setError(null);
     try {
       setSession(await selectPharmacy(pharmacyId));
-      navigate(returnPath, { replace: true });
+      navigate(returnPath, { replace: true, state: returnState });
     } catch (cause) {
       setPendingId(null);
       const kind = cause instanceof ApiError ? cause.kind : 'server';
@@ -44,6 +46,16 @@ export function PharmacySelectPage() {
           : '서버 오류로 약국을 선택하지 못했습니다. 잠시 후 다시 시도하세요.');
       requestAnimationFrame(() => errorRef.current?.focus());
     }
+  }
+
+  if (session.pharmacies.length === 0) {
+    return (
+      <>
+        <h1>약국 선택</h1>
+        <p className="notice-inline warning" data-testid="no-pharmacy">소속된 약국이 없습니다. 초대를 받았는지, 소속이 해제되지 않았는지 관리약사에게 확인하세요.</p>
+        <p className="auth-links"><Button type="link" onClick={() => signOut('logged-out')}>다른 계정으로 로그인</Button></p>
+      </>
+    );
   }
 
   return (
@@ -75,7 +87,7 @@ export function PharmacySelectPage() {
       </ul>
       <p className="auth-links">
         {session.pharmacy
-          ? <Button type="link" onClick={() => navigate(returnPath)}>선택하지 않고 돌아가기</Button>
+          ? <Button type="link" onClick={() => navigate(returnPath, { state: returnState })}>선택하지 않고 돌아가기</Button>
           : <Button type="link" onClick={() => signOut('logged-out')}>다른 계정으로 로그인</Button>}
       </p>
     </>

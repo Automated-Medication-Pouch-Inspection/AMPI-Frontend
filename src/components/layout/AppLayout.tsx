@@ -10,8 +10,6 @@ import { DeviceStatusBanners } from '../../features/alerts/components/DeviceStat
 import { summarizeDevices } from '../../features/inspections/deviceStatus';
 import { useDevices, useUnconfirmedCount } from '../../features/inspections/useInspectionStore';
 import { DevMockPanel } from '../../mocks/DevMockPanel';
-import { IdleLogout } from '../../features/auth/components/IdleLogout';
-import { SessionExpiredDialog } from '../../features/auth/components/SessionExpiredDialog';
 import { UserMenu } from '../../features/auth/components/UserMenu';
 import { useSession } from '../../features/auth/sessionStore';
 
@@ -59,8 +57,6 @@ export function AppLayout() {
       </header>
       <ConnectionBanner />
       <AlertPopup />
-      <IdleLogout />
-      <SessionExpiredDialog />
       <main id="main-content" className="main-content" tabIndex={-1}>
         <DemoNotice />
         <DeviceStatusBanners />

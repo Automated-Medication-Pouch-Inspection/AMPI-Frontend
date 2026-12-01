@@ -4,7 +4,12 @@ import { logout } from './api';
 import { clearSession } from './sessionStore';
 import type { SignOutReason } from './types';
 
-export interface LoginState { reason?: SignOutReason; from?: string }
+export interface LoginState {
+  reason?: SignOutReason;
+  from?: string;
+  /** 돌아갈 화면의 location.state(예: S-04 진입 경로). 약국 변경 후 그대로 돌려준다. */
+  fromState?: unknown;
+}
 
 /**
  * 로그아웃한다. 로그인 화면으로 보내는 일은 RequireAuth가 한다.

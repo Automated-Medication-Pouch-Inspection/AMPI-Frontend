@@ -49,7 +49,8 @@ export function LoginPage() {
       const session = await login({ email: email.trim(), password });
       setSession(session);
       // 약국이 여러 곳이면 S-02를 거쳐 돌아간다.
-      navigate(session.pharmacy ? returnPath : '/select-pharmacy', { replace: true, state: { from: returnPath } satisfies LoginState });
+      if (session.pharmacy) navigate(returnPath, { replace: true });
+      else navigate('/select-pharmacy', { replace: true, state: { from: returnPath } satisfies LoginState });
     } catch (cause) {
       setPending(false);
       setPassword('');

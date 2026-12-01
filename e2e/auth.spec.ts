@@ -127,6 +127,14 @@ test.describe('약국 선택(S-02)', () => {
     await expect(page.getByRole('button', { name: '하나약국' })).toBeVisible();
   });
 
+  test('소속 약국이 없으면 안내하고 다른 계정으로 로그인할 수 있음', async ({ page }) => {
+    await page.goto('/login');
+    await login(page, 'han@medilux.test');
+    await expect(page.getByTestId('no-pharmacy')).toContainText('소속된 약국이 없습니다');
+    await page.getByRole('button', { name: '다른 계정으로 로그인' }).click();
+    await expect(heading(page)).toHaveText('로그인');
+  });
+
   test('약국을 고르지 않고 다른 계정으로 로그인', async ({ page }) => {
     await page.goto('/login');
     await login(page, 'kim@medilux.test');
@@ -150,6 +158,31 @@ test.describe('사용자 메뉴·로그아웃(V1-604)', () => {
     await page.getByRole('button', { name: /하나약국/ }).click();
     await expect(page).toHaveURL(/\/history\?period=7d$/);
     await expect(page.getByTestId('topbar-pharmacy')).toHaveText('하나약국');
+  });
+
+  test('키보드로 사용자 메뉴를 열고 로그아웃', async ({ page }) => {
+    await page.goto('/live');
+    await page.getByTestId('user-menu').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('user-menu-info')).toBeVisible();
+    // 열면 첫 항목으로 포커스가 간다.
+    await expect(page.getByRole('menuitem', { name: '약국 변경' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: '로그아웃' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('이력에서 연 판정 화면에서 약국을 바꿔도 복귀 링크는 이력으로', async ({ page }) => {
+    await page.goto('/history?period=7d');
+    await expect(page.locator('#history-result-title')).toContainText('조회 결과');
+    await page.locator('a.table-link').first().click();
+    await expect(page.locator('.back-link')).toContainText('검수 이력으로');
+    await openUserMenu(page);
+    await page.getByRole('menuitem', { name: '약국 변경' }).click();
+    await page.getByRole('button', { name: /하나약국/ }).click();
+    await expect(page).toHaveURL(/\/inspections\//);
+    await expect(page.locator('.back-link')).toContainText('검수 이력으로');
   });
 
   test('로그아웃: 저장하지 않은 판정이 있으면 먼저 확인, 로그아웃 후에는 업무 화면에 들어갈 수 없음', async ({ page }) => {

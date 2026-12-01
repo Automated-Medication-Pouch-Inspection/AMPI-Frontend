@@ -8,7 +8,7 @@ import { checkResetToken, resetPassword } from '../api';
 import { PASSWORD_RULE_TEXT, validateNewPassword, type AuthField as FieldName, type AuthFieldError } from '../authRules';
 import { AuthField } from '../components/AuthField';
 import { PasswordInput } from '../components/PasswordInput';
-import { clearSession } from '../sessionStore';
+import { loadSession } from '../sessionStore';
 import type { LoginState } from '../useSignOut';
 
 type LinkStatus = 'checking' | 'valid' | 'invalid' | 'error';
@@ -62,10 +62,9 @@ export function PasswordResetPage() {
     setPending(true);
     try {
       await resetPassword(token, password);
-      // 비밀번호를 바꾸면 서버가 기존 세션을 끝낸다. 이 탭의 세션도 지운다.
-      // 이 탭이 로그인 상태였어도 로그인 화면에 같은 안내가 보이도록 이동 state를 함께 넘긴다.
       navigate('/login', { replace: true, state: { reason: 'password-changed' } satisfies LoginState });
-      clearSession({ reason: 'password-changed' });
+      // 서버가 그 계정의 세션을 끝냈을 수 있으므로 이 탭의 세션을 다시 묻는다.
+      void loadSession(true);
     } catch (cause) {
       setPending(false);
       if (cause instanceof ApiError && cause.kind === 'not-found') { setLinkStatus('invalid'); return; }

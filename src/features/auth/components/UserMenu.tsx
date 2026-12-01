@@ -35,8 +35,9 @@ export function UserMenu() {
 
   const onClick: MenuProps['onClick'] = ({ key }) => {
     if (key === 'pharmacy') {
+      // 돌아올 때 S-04의 진입 정보(복귀 위치)도 그대로 돌려준다.
       const from = `${location.pathname}${location.search}`;
-      requestLeave(() => navigate('/select-pharmacy', { state: { from } satisfies LoginState }));
+      requestLeave(() => navigate('/select-pharmacy', { state: { from, fromState: location.state } satisfies LoginState }));
     }
     if (key === 'logout') requestLeave(() => signOut('logged-out'));
   };
@@ -44,7 +45,7 @@ export function UserMenu() {
   // 메뉴를 상단바(banner 영역) 안에 그려 화면 읽기 프로그램이 상단바의 일부로 읽게 한다.
   return (
     <span className="user-menu">
-      <Dropdown menu={{ items, onClick }} trigger={['click']} placement="bottomRight" getPopupContainer={trigger => trigger.parentElement ?? document.body}>
+      <Dropdown menu={{ items, onClick }} trigger={['click']} placement="bottomRight" autoFocus getPopupContainer={trigger => trigger.parentElement ?? document.body}>
         <button type="button" className="avatar" aria-label={`사용자 메뉴 · ${user.name}`} data-testid="user-menu">
           {user.name.slice(0, 1)}
         </button>

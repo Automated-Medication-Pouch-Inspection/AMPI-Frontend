@@ -23,6 +23,8 @@ const accounts: MockAccount[] = [
   { id: 'u-kim', name: '김약사', email: 'kim@medilux.test', role: 'manager', password: DEMO_PASSWORD, pharmacyIds: ['ph-medi', 'ph-hana'] },
   // 소속 약국이 한 곳 → 바로 들어간다
   { id: 'u-choi', name: '최약사', email: 'choi@medilux.test', role: 'pharmacist', password: DEMO_PASSWORD, pharmacyIds: ['ph-medi'] },
+  // 소속 약국이 없음(소속 해제) → S-02에서 안내
+  { id: 'u-han', name: '한약사', email: 'han@medilux.test', role: 'pharmacist', password: DEMO_PASSWORD, pharmacyIds: [] },
 ];
 
 export const demoAccounts = accounts.map(({ email, name, pharmacyIds }) => ({ email, name, pharmacyCount: pharmacyIds.length }));
@@ -184,7 +186,7 @@ export async function resetPassword(token: string, password: string): Promise<vo
   resetTokens.delete(token);
   failedLogins.delete(account.email);
   if (lastMail?.link.endsWith(token)) lastMail = null;
-  // 비밀번호를 바꾸면 기존 세션을 끝낸다(다른 탭·기기 포함이라고 가정).
-  writeStored(null);
+  // 비밀번호를 바꾸면 그 계정의 기존 세션을 끝낸다(다른 탭·기기 포함이라고 가정).
+  if (readStored()?.userId === account.id) writeStored(null);
   refresh();
 }

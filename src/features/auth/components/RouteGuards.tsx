@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { loadSession, useAuth } from '../sessionStore';
 import type { LoginState } from '../useSignOut';
+import { IdleLogout } from './IdleLogout';
+import { SessionExpiredDialog } from './SessionExpiredDialog';
 
 // 로그인·약국 선택 여부에 따라 화면을 보낸다. 화면 숨김은 편의일 뿐이고, 데이터 권한은 서버가 검사한다(401·403).
 
@@ -43,7 +45,14 @@ export function RequireAuth() {
     const state: LoginState = auth.signOut ? { reason: auth.signOut.reason, from: auth.signOut.from } : { from: currentPath(location) };
     return <Navigate to="/login" replace state={state} />;
   }
-  return <Outlet />;
+  // 로그인한 모든 화면(S-02 포함)에서 자동 로그아웃(V1-103)과 만료 안내가 동작한다.
+  return (
+    <>
+      <Outlet />
+      <IdleLogout />
+      <SessionExpiredDialog />
+    </>
+  );
 }
 
 /** 약국을 고르지 않았으면 약국 선택(S-02)으로. */

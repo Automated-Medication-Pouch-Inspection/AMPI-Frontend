@@ -18,6 +18,7 @@ export function PasswordResetRequestPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const emailRef = useRef<InputRef>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -27,16 +28,18 @@ export function PasswordResetRequestPage() {
     setFormError(null);
     if (found) { emailRef.current?.focus(); return; }
     setPending(true);
+    let target = resultRef;
     try {
       await requestPasswordReset(email.trim());
       setSentTo(email.trim());
     } catch (cause) {
+      target = errorRef;
       setFormError(cause instanceof ApiError && cause.kind === 'network'
         ? '네트워크 연결이 끊겨 요청하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.'
         : '서버 오류로 요청하지 못했습니다. 잠시 후 다시 시도하세요.');
     } finally {
       setPending(false);
-      requestAnimationFrame(() => resultRef.current?.focus());
+      requestAnimationFrame(() => target.current?.focus());
     }
   }
 
@@ -50,7 +53,9 @@ export function PasswordResetRequestPage() {
             <p>{sentTo}이(가) 등록된 계정이면 비밀번호 재설정 링크가 담긴 메일이 갑니다. 메일이 오지 않으면 주소를 확인하거나 관리약사에게 문의하세요.</p>
           </div>
         )}
-        {formError && <div className="save-error" role="alert"><strong>재설정 메일을 보내지 못했습니다</strong><span>{formError}</span></div>}
+      </div>
+      <div ref={errorRef} tabIndex={-1} role="alert" className="save-error-region">
+        {formError && <div className="save-error"><strong>재설정 메일을 보내지 못했습니다</strong><span>{formError}</span></div>}
       </div>
       {!sentTo && (
         <>
