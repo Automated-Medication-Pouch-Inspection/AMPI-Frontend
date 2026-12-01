@@ -81,7 +81,7 @@ export function LoginPage() {
               inputMode="email"
               spellCheck={false}
               autoCapitalize="none"
-              placeholder="name@pharmacy.kr"
+              placeholder="예: name@pharmacy.kr…"
               value={email}
               status={errorFor('email') ? 'error' : undefined}
               aria-invalid={Boolean(errorFor('email'))}

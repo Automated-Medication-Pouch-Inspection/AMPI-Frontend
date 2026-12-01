@@ -67,7 +67,7 @@ export function IdleLogout() {
       ]}
     >
       <div data-testid="idle-warning">
-        <p>한동안 사용하지 않아 <strong aria-hidden="true">{seconds}초</strong><span className="sr-only">잠시</span> 뒤 로그아웃됩니다. 계속 쓰려면 "계속 사용"을 누르세요.</p>
+        <p>한동안 사용하지 않아 <strong className="idle-countdown" aria-hidden="true">{seconds}초</strong><span className="sr-only">잠시</span> 뒤 로그아웃됩니다. 계속 쓰려면 "계속 사용"을 누르세요.</p>
         {unsaved && (
           <p className="notice-inline warning" data-testid="idle-unsaved">
             저장하지 않은 판정이 있습니다. 로그아웃되면 입력한 내용이 사라집니다. "계속 사용"을 누른 뒤 판정을 저장하세요.

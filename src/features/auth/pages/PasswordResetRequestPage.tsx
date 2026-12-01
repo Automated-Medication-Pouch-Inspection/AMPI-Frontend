@@ -72,7 +72,7 @@ export function PasswordResetRequestPage() {
                   inputMode="email"
                   spellCheck={false}
                   autoCapitalize="none"
-                  placeholder="name@pharmacy.kr"
+                  placeholder="예: name@pharmacy.kr…"
                   value={email}
                   status={error ? 'error' : undefined}
                   aria-invalid={Boolean(error)}

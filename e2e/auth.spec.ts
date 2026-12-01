@@ -87,7 +87,7 @@ test.describe('로그인(S-01)', () => {
     await page.getByRole('button', { name: '비밀번호 보기' }).focus();
     await page.keyboard.press('Enter');
     await expect(input).toHaveAttribute('type', 'text');
-    await expect(page.getByRole('button', { name: '비밀번호 숨기기' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: '비밀번호 보기' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('외부 주소로 돌려보내지 않음(열린 리디렉션 방지)', async ({ page }) => {
