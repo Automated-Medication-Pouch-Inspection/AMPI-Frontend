@@ -32,6 +32,7 @@ npx playwright install chromium
 | `e2e/judgment-archive.spec.ts` | 이력에서 연 지난 기록 상세 |
 | `e2e/live-judgment.spec.ts` | 1단계 실시간 검수 → 판정 회귀 |
 | `e2e/device-alerts.spec.ts` | 3단계 장비·장애 상태와 이상 알림(가상 실시간 이벤트를 개발용 패널로 조작) |
+| `e2e/rejudgment.spec.ts` | 4-1단계 재판정·판정 기록, 동시 판정 충돌, 다른 약사 판정 실시간 반영, 권한 없음(403) |
 | `e2e/a11y.spec.ts` | 화면 상태별 axe 검사(WCAG 2.2 AA + best-practice) |
 
 모든 테스트는 가상 데이터 기준입니다. 새로고침하면 개발용 시연 설정이 초기화되므로, 설정을 켠 뒤에는 앱 안에서 이동합니다(`softNavigate`).
@@ -48,6 +49,8 @@ npx playwright install chromium
 | aria-allowed-attr, region | antd 드롭다운 | 라이브러리 내부 마크업 |
 
 알려진 항목을 고치면 `KNOWN`에서도 지웁니다.
+
+모달이 나타나거나 사라지는 애니메이션 중에는 색 대비와 대상 크기를 잘못 재므로, 검사 전에 antd 애니메이션 클래스가 없어질 때까지 기다립니다.
 
 ### 새 화면을 추가할 때
 
