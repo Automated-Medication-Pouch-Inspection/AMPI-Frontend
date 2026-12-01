@@ -3,7 +3,30 @@ import { expect, test as base, type Page } from '@playwright/test';
 // 모든 테스트에서 콘솔 오류·페이지 오류가 없는지 확인한다. antd의 React 19 호환 경고는 제외한다.
 const ignoredConsole = ['antd: compatible', 'favicon'];
 
-export const test = base.extend<{ consoleErrors: string[] }>({
+/**
+ * 4-2단계부터 업무 화면은 로그인이 필요하다. 기본으로 김약사·메디약국 세션을 가상 서버에 미리 넣는다.
+ * 가상 서버는 httpOnly 쿠키 대신 sessionStorage에 사용자 ID·약국 ID만 둔다(src/mocks/mockAuth.ts).
+ * 처음 한 번만 넣으므로, 테스트 안에서 로그아웃·세션 만료 후 새로고침하면 로그아웃 상태가 유지된다.
+ * 로그인 화면을 시험할 때는 test.use({ signedIn: false }).
+ */
+export const SEEDED_SESSION = { userId: 'u-kim', pharmacyId: 'ph-medi' };
+
+export const test = base.extend<{ consoleErrors: string[]; signedIn: boolean; seedSession: void }>({
+  signedIn: [true, { option: true }],
+  seedSession: [async ({ page, signedIn }, use) => {
+    if (signedIn) {
+      await page.addInitScript(session => {
+        try {
+          if (sessionStorage.getItem('medilux-e2e-seeded')) return;
+          sessionStorage.setItem('medilux-e2e-seeded', '1');
+          sessionStorage.setItem('medilux-mock-session', JSON.stringify(session));
+        } catch {
+          // about:blank 등 저장소를 쓸 수 없는 문서
+        }
+      }, SEEDED_SESSION);
+    }
+    await use();
+  }, { auto: true }],
   consoleErrors: [async ({ page }, use) => {
     const errors: string[] = [];
     page.on('console', message => {

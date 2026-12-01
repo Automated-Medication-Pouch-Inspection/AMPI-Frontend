@@ -171,6 +171,8 @@ test.describe('S-05 검수 이력', () => {
     await waitLoaded(page);
     await page.locator('#filter-period').focus();
     await page.keyboard.press('Enter');
+    // 드롭다운이 열리기 전에 방향키를 누르면 무시된다(전체 실행 부하에서 간헐 실패).
+    await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
