@@ -10,12 +10,17 @@ import { DeviceStatusBanners } from '../../features/alerts/components/DeviceStat
 import { summarizeDevices } from '../../features/inspections/deviceStatus';
 import { useDevices, useUnconfirmedCount } from '../../features/inspections/useInspectionStore';
 import { DevMockPanel } from '../../mocks/DevMockPanel';
+import { IdleLogout } from '../../features/auth/components/IdleLogout';
+import { SessionExpiredDialog } from '../../features/auth/components/SessionExpiredDialog';
+import { UserMenu } from '../../features/auth/components/UserMenu';
+import { useSession } from '../../features/auth/sessionStore';
 
 export function AppLayout() {
   useRealtimeSync();
   const unconfirmed = useUnconfirmedCount();
   const summary = summarizeDevices(useDevices());
   const { soundOn } = useAlerts();
+  const pharmacy = useSession()?.pharmacy;
 
   return (
     <div className="app-shell">
@@ -27,7 +32,7 @@ export function AppLayout() {
             <span className="product-name">약포장 검수</span>
           </div>
           <div className="topbar-right">
-            <span className="pharmacy">메디약국</span>
+            <span className="pharmacy" data-testid="topbar-pharmacy">{pharmacy?.name}</span>
             <span className={`device-summary ${summary.tone}`} data-testid="topbar-devices">{summary.text}</span>
             <button
               type="button"
@@ -42,7 +47,7 @@ export function AppLayout() {
             <span className="unconfirmed-badge" aria-label={`미확인 ${unconfirmed}건`} data-testid="topbar-unconfirmed">
               미확인 <b>{unconfirmed}</b>건
             </span>
-            <span className="avatar" aria-label="로그인 사용자 김약사(시연)">김</span>
+            <UserMenu />
           </div>
         </div>
         <nav className="topnav" aria-label="주 메뉴">
@@ -54,6 +59,8 @@ export function AppLayout() {
       </header>
       <ConnectionBanner />
       <AlertPopup />
+      <IdleLogout />
+      <SessionExpiredDialog />
       <main id="main-content" className="main-content" tabIndex={-1}>
         <DemoNotice />
         <DeviceStatusBanners />

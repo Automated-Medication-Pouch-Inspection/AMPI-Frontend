@@ -13,3 +13,8 @@ export function requestLeave(proceed: () => void) {
   if (guard) guard(proceed);
   else proceed();
 }
+
+/** 저장하지 않은 입력이 있는 화면이 열려 있는지(자동 로그아웃 경고 문구에 쓴다). */
+export function hasUnsavedInput() {
+  return guard !== null;
+}

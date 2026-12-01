@@ -83,6 +83,7 @@ export function useHistoryResults(urlKey: string, commit: (query: HistoryQuery, 
 
 export function historyErrorMessage(kind: ApiErrorKind) {
   if (kind === 'network') return '네트워크 연결을 확인한 뒤 다시 시도하세요.';
-  if (kind === 'unauthorized' || kind === 'forbidden') return '조회 권한이 없습니다. 다시 로그인하거나 관리자에게 문의하세요.';
+  if (kind === 'unauthorized') return '로그인이 만료돼 조회하지 못했습니다. 다시 로그인한 뒤 조회하세요.';
+  if (kind === 'forbidden') return '이 약국의 검수 이력을 볼 권한이 없습니다. 관리약사에게 권한을 확인하세요.';
   return '잠시 후 다시 시도하세요. 계속되면 관리자에게 알려 주세요.';
 }
