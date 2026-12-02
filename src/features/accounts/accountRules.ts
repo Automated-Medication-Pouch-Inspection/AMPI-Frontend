@@ -5,7 +5,7 @@ import type { Account, AccountConflictReason, InviteInput } from './types';
 
 // 계정 관리 화면의 표시·검증·문구(순수 함수).
 
-/** 초대 링크가 지났는지. 서버가 준 만료 시각 기준. */
+/** 초대 링크가 지났는지. 서버가 준 만료 시각 기준. 화면을 연 채 만료 시각이 지나도 다시 불러오기 전까지는 갱신하지 않는다(링크 유효성은 서버가 판단). */
 export function inviteExpired(account: Account, now = Date.now()) {
   return account.status === 'invited' && Boolean(account.inviteExpiresAt) && Date.parse(account.inviteExpiresAt ?? '') <= now;
 }

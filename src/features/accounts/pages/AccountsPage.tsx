@@ -46,20 +46,20 @@ function AccountsScreen({ pharmacyName, myId }: { pharmacyName: string; myId: st
     focusAfterCloseRef.current = null;
   };
 
+  // 목록 요청 번호. 늦게 온 이전 응답이나 화면을 떠난 뒤의 응답은 버린다.
+  const requestRef = useRef(0);
   const reload = useCallback(() => {
+    const id = ++requestRef.current;
     setLoad({ status: 'loading' });
     fetchAccounts()
-      .then(rows => setLoad({ status: 'ready', rows }))
-      .catch((cause: unknown) => setLoad({ status: 'error', kind: cause instanceof ApiError ? cause.kind : 'server' }));
+      .then(rows => { if (requestRef.current === id) setLoad({ status: 'ready', rows }); })
+      .catch((cause: unknown) => { if (requestRef.current === id) setLoad({ status: 'error', kind: cause instanceof ApiError ? cause.kind : 'server' }); });
   }, []);
 
   useEffect(() => {
-    let active = true;
-    fetchAccounts()
-      .then(rows => { if (active) setLoad({ status: 'ready', rows }); })
-      .catch((cause: unknown) => { if (active) setLoad({ status: 'error', kind: cause instanceof ApiError ? cause.kind : 'server' }); });
-    return () => { active = false; };
-  }, []);
+    reload();
+    return () => { requestRef.current += 1; };
+  }, [reload]);
 
   /** 결과 안내·오류로 포커스를 옮긴다. 누른 버튼이 사라지거나(비활성화 → 다시 활성화) 바뀔 수 있어서다. */
   function moveFocus(target: HTMLElement | null) {
@@ -90,7 +90,9 @@ function AccountsScreen({ pharmacyName, myId }: { pharmacyName: string; myId: st
       setActionError(reason ? conflictMessage(reason) : failureMessage(kind, verb));
       moveFocus(errorRef.current);
       // 다른 관리약사가 먼저 바꿨을 수 있다. 목록을 새로 받는다.
-      if (kind === 'not-found') fetchAccounts().then(rows => setLoad({ status: 'ready', rows })).catch(() => undefined);
+      if (kind === 'not-found') reload();
+      // 그 사이 내 역할이 약사로 바뀌었다: 권한 없음 안내로 바꾸고 세션(메뉴)도 새로 받는다.
+      if (kind === 'forbidden') { setLoad({ status: 'error', kind }); void refreshSession().catch(() => undefined); }
       return false;
     } finally {
       setPendingId(null);

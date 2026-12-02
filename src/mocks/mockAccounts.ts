@@ -71,6 +71,8 @@ export async function inviteAccount({ email, role }: InviteInput): Promise<Accou
   // 다른 약국에 이미 있는 계정을 이 약국에 들이는 흐름은 이번 범위 밖(회의 안건 31). 가상 서버는 처음 보는 이메일만 받는다.
   if (accounts.some(account => account.email === key)) throw conflict('exists');
   if (invites.some(invite => invite.email === key && invite.pharmacyId === pharmacyId)) throw conflict('already-invited');
+  // 다른 약국이 이미 초대한 이메일도 받지 않는다(두 초대를 모두 수락하면 같은 이메일 계정이 둘 생긴다. 회의 안건 31).
+  if (invites.some(invite => invite.email === key)) throw conflict('exists');
   const invite: MockInvite = { id: `inv-${seq++}`, email: key, role, pharmacyId, token: crypto.randomUUID(), expiresAt: Date.now() + INVITE_TTL_MS };
   invites = [...invites, invite];
   mailInvite(invite);
@@ -155,8 +157,11 @@ export async function acceptInvite(token: string, { name, password }: AcceptInvi
   await wait(getMockAuthSnapshot().dev.delayMs);
   const invite = validInvite(token);
   if (!invite) throw new ApiError('not-found', 404);
-  if (!name.trim() || password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) throw new ApiError('validation', 422);
-  accounts.push({ id: `u-${invite.id}`, name: name.trim(), email: invite.email, password, memberships: { [invite.pharmacyId]: { role: invite.role, status: 'active' } } });
+  // 그 사이 같은 이메일 계정이 생겼으면 이 링크는 쓸 수 없다(중복 계정 방지).
+  if (accounts.some(account => account.email === invite.email)) throw new ApiError('not-found', 404);
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.length > 30 || password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) throw new ApiError('validation', 422);
+  accounts.push({ id: `u-${invite.id}`, name: trimmed, email: invite.email, password, memberships: { [invite.pharmacyId]: { role: invite.role, status: 'active' } } });
   invites = invites.filter(row => row.id !== invite.id);
   if (getLastMail()?.link.endsWith(token)) setLastMail(null);
   refresh();

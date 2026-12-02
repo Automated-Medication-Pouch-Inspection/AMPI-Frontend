@@ -135,6 +135,22 @@ test.describe('계정 초대(V1-106)', () => {
     await expect(page.getByTestId('dev-mail')).toContainText('jung@medilux.test에 보낸 초대 메일');
   });
 
+  test('다른 약국이 이미 초대한 이메일은 받지 않음(같은 이메일 계정 중복 방지)', async ({ page }) => {
+    await openAccounts(page);
+    await invite(page, 'jung@medilux.test');
+    await expect(statusOf(page, 'jung@medilux.test')).toHaveText('대기');
+    await page.getByTestId('user-menu').click();
+    await page.getByRole('menuitem', { name: '약국 변경' }).click();
+    await page.getByRole('button', { name: /하나약국/ }).click();
+    await expect(heading(page)).toHaveText('계정 관리');
+    await expect(row(page, 'kim@medilux.test')).toBeVisible();
+    await expect(row(page, 'jung@medilux.test')).toHaveCount(0);
+    await page.getByRole('button', { name: '계정 초대' }).click();
+    await dialog(page).getByLabel('이메일').fill('jung@medilux.test');
+    await dialog(page).getByRole('button', { name: '초대 보내기' }).click();
+    await expect(dialog(page).locator('#invite-email-error')).toContainText('이미 등록된 이메일입니다');
+  });
+
   test('초대 링크로 이름·비밀번호를 정하면 활성, 새 계정으로 로그인', async ({ page }) => {
     await openAccounts(page);
     await invite(page, 'jung@medilux.test');

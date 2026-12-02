@@ -53,7 +53,7 @@ export function checkInvite(token: string): Promise<Invitation> {
   return mock.checkInvite(token);
 }
 
-/** POST /invitations/:token/accept { name, password }. 성공하면 계정이 활성화된다. */
+/** POST /invitations/:token/accept { name, password }. 성공하면 계정이 활성화된다. 이름 1~30자, 비밀번호 규칙은 서버가 다시 검사한다(422). */
 export function acceptInvite(token: string, input: AcceptInviteInput): Promise<void> {
   return mock.acceptInvite(token, input);
 }
