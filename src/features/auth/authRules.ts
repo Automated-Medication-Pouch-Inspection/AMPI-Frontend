@@ -43,6 +43,8 @@ export function loginErrorMessage(kind: ApiErrorKind) {
   switch (kind) {
     // 계정이 없을 때와 비밀번호가 틀릴 때 같은 문구(계정 존재 여부를 드러내지 않는다).
     case 'unauthorized': return '이메일 또는 비밀번호가 올바르지 않습니다. 다시 입력하세요.';
+    // 모든 소속이 비활성화된 계정(4-3단계 임시값, 회의 안건 30). 비밀번호가 맞을 때만 서버가 403을 준다.
+    case 'forbidden': return '비활성화된 계정입니다. 약국의 관리약사에게 문의하세요.';
     case 'rate-limited': return '로그인 시도가 너무 많습니다. 잠시 후 다시 시도하거나 비밀번호를 재설정하세요.';
     case 'network': return '네트워크 연결이 끊겨 로그인하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.';
     default: return '서버 오류로 로그인하지 못했습니다. 잠시 후 다시 시도하세요.';
@@ -55,10 +57,11 @@ export function signOutMessage(reason: SignOutReason) {
     case 'idle': return '오랫동안 사용하지 않아 자동으로 로그아웃했습니다. 다시 로그인하면 보던 화면으로 돌아갑니다.';
     case 'expired': return '로그인이 만료됐습니다. 다시 로그인하면 보던 화면으로 돌아갑니다.';
     case 'password-changed': return '비밀번호를 바꿨습니다. 새 비밀번호로 로그인하세요.';
+    case 'invite-accepted': return '계정을 만들었습니다. 새 비밀번호로 로그인하세요.';
   }
 }
 
-const AUTH_PATHS = ['/login', '/password-reset', '/select-pharmacy'];
+const AUTH_PATHS = ['/login', '/password-reset', '/select-pharmacy', '/invite'];
 
 /**
  * 로그인 후 돌아갈 주소. 앱 안의 경로만 허용한다(다른 사이트로 보내는 열린 리디렉션 방지).
