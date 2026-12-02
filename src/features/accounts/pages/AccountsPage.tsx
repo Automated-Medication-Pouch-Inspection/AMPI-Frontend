@@ -133,6 +133,8 @@ function AccountsScreen({ pharmacyName, myId }: { pharmacyName: string; myId: st
       title: '계정을 비활성화할까요?',
       content: `${name}(${account.email}) 계정은 ${pharmacyName}에 로그인할 수 없게 됩니다. 계정을 지우지 않으므로 판정 기록은 그대로 남고, 나중에 다시 활성화할 수 있습니다.`,
       okText: '비활성화',
+      // 되돌리기 어려운 동작이라 창이 열리면 취소 버튼에 포커스를 둔다(Enter 한 번으로 실행되지 않게).
+      autoFocusButton: 'cancel',
       okButtonProps: { danger: true },
       cancelText: '취소',
       onOk: () => run(account.id, () => deactivateAccount(account.id), `${name} 계정을 비활성화했습니다. 판정 기록은 그대로 남습니다.`, '비활성화하지'),
@@ -146,6 +148,8 @@ function AccountsScreen({ pharmacyName, myId }: { pharmacyName: string; myId: st
       title: '초대를 취소할까요?',
       content: `${account.email}에 보낸 초대 링크를 더 이상 쓸 수 없게 됩니다.`,
       okText: '초대 취소',
+      // 되돌리기 어려운 동작이라 창이 열리면 취소 버튼에 포커스를 둔다(Enter 한 번으로 실행되지 않게).
+      autoFocusButton: 'cancel',
       okButtonProps: { danger: true },
       cancelText: '닫기',
       onOk: () => run(account.id, () => cancelInvite(account.id), `${account.email} 초대를 취소했습니다.`, '초대를 취소하지'),

@@ -304,3 +304,4 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .row-actions .ant-btn-dangerous.ant-btn-default:not(:disabled):hover { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
 .ant-modal-confirm .ant-btn-dangerous.ant-btn-primary { background: var(--danger); }
 .ant-modal-confirm .ant-btn-dangerous.ant-btn-primary:not(:disabled):hover { background: var(--danger); filter: brightness(.9); }
+.ant-modal-confirm-content { overflow-wrap: anywhere; } /* 확인 창 문구의 긴 이메일 */

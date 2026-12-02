@@ -267,8 +267,11 @@ test.describe('역할 지정(V1-107)·비활성화(V1-108)', () => {
     await openAccounts(page);
     await row(page, 'choi@medilux.test').getByRole('button', { name: /비활성화/ }).click();
     await expect(dialog(page)).toContainText('판정 기록은 그대로 남고');
-    // 취소하면 그대로
-    await dialog(page).getByRole('button', { name: '취소' }).click();
+    // 위험한 동작이라 창이 열리면 취소에 포커스. 취소(Esc)하면 그대로이고 포커스는 누른 버튼으로 돌아온다.
+    await expect(dialog(page).getByRole('button', { name: '취소' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(row(page, 'choi@medilux.test').getByRole('button', { name: /비활성화/ })).toBeFocused();
     await expect(statusOf(page, 'choi@medilux.test')).toHaveText('활성');
     await row(page, 'choi@medilux.test').getByRole('button', { name: /비활성화/ }).click();
     await confirm(page, '비활성화');
