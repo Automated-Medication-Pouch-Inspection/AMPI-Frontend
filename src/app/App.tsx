@@ -11,6 +11,8 @@ import { JudgmentPage } from '../features/judgment/pages/JudgmentPage';
 import { HistoryPage } from '../features/history/pages/HistoryPage';
 import { AccountsPage } from '../features/accounts/pages/AccountsPage';
 import { InviteAcceptPage } from '../features/accounts/pages/InviteAcceptPage';
+import { DevicesPage } from '../features/devices/pages/DevicesPage';
+import { DeviceDetailPage } from '../features/devices/pages/DeviceDetailPage';
 import { NotFoundPage } from './NotFoundPage';
 
 // 로그인 전 화면(S-01·S-01R) → 로그인 필요(S-02) → 약국 선택 필요(업무 화면) 순서로 감싼다.
@@ -33,6 +35,8 @@ export function App() {
             <Route path="live" element={<LiveMonitoringPage />} />
             <Route path="history" element={<HistoryPage />} />
             <Route path="inspections/:id" element={<JudgmentPage />} />
+            <Route path="devices" element={<DevicesPage />} />
+            <Route path="devices/:id" element={<DeviceDetailPage />} />
             <Route path="accounts" element={<AccountsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
