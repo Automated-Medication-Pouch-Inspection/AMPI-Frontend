@@ -18,6 +18,8 @@ export interface DevOptions {
   failHistory: boolean;
   /** 다음 저장 요청 직전에 다른 약사(박약사)가 같은 건을 먼저 저장한다(동시 판정 재현). 한 번 쓰면 꺼진다. */
   raceNextSave: boolean;
+  /** 다음 저장은 서버에 반영되지만 응답이 끊겨 화면은 네트워크 오류를 받는다(중복 방지 번호 재현). 한 번 쓰면 꺼진다. */
+  loseNextSaveResponse: boolean;
   /** 이미 판정된 건의 재판정을 권한 없음(403)으로 거부한다. 서버 권한 검사 재현용. */
   forbidRejudge: boolean;
 }
@@ -44,7 +46,7 @@ export interface RealtimeState {
   lastEventAt: string | null;
 }
 
-let dev: DevOptions = { saveDelayMs: 800, failSave: false, historyDelayMs: 600, failHistory: false, raceNextSave: false, forbidRejudge: false };
+let dev: DevOptions = { saveDelayMs: 800, failSave: false, historyDelayMs: 600, failHistory: false, raceNextSave: false, loseNextSaveResponse: false, forbidRejudge: false };
 let inspections: Inspection[] = demoInspections.map(item => ({ ...item }));
 // 지난 기록도 재판정할 수 있으므로(V1-410) 저장소가 사본을 가진다.
 let archive: Inspection[] = demoArchive.map(item => ({ ...item }));
@@ -220,6 +222,11 @@ export async function saveJudgment(id: InspectionId, input: JudgmentInput, judge
   replaceInspection(saved);
   const result = { inspection: saved, unconfirmedCount: countUnconfirmed(inspections) };
   handledKeys.set(input.idempotencyKey, result);
+  if (dev.loseNextSaveResponse) {
+    dev = { ...dev, loseNextSaveResponse: false };
+    emit();
+    throw new ApiError('network', null);
+  }
   emit();
   return result;
 }

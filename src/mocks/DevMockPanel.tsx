@@ -38,6 +38,7 @@ export function DevMockPanel() {
 
         <h3 className="dev-subtitle">판정 충돌·권한(가상)</h3>
         <Checkbox checked={dev.raceNextSave} onChange={event => setDevOptions({ raceNextSave: event.target.checked })}>다음 저장 직전에 박약사가 먼저 판정(동시 저장)</Checkbox>
+        <Checkbox checked={dev.loseNextSaveResponse} onChange={event => setDevOptions({ loseNextSaveResponse: event.target.checked })}>다음 저장은 서버에 반영하고 응답만 끊기(네트워크 오류)</Checkbox>
         <Checkbox checked={dev.forbidRejudge} onChange={event => setDevOptions({ forbidRejudge: event.target.checked })}>재판정을 권한 없음(403)으로 거부</Checkbox>
         <div className="dev-row wrap">
           <Button size="small" disabled={!openedId} onClick={() => openedId && judgeAsOtherPharmacist(openedId)}>열린 약포지를 박약사가 판정(실시간)</Button>

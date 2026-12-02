@@ -53,9 +53,23 @@ export function validate(values: FormValues, initial?: FormValues): FieldError[]
 }
 
 /** 전송 본문. AI 오검출이면 오류 유형·조치 완료를 넣지 않는다(완료 조건 6). 폼 값은 그대로 남겨 다시 실제 오류를 고르면 복원한다. */
-export function toInput(values: FormValues, version: number, idempotencyKey: string): JudgmentInput {
-  const base = { decision: values.decision!, memo: values.memo.trim(), version, idempotencyKey };
+export type JudgmentBody = Omit<JudgmentInput, 'idempotencyKey'>;
+export function toInput(values: FormValues, version: number): JudgmentBody {
+  const base = { decision: values.decision!, memo: values.memo.trim(), version };
   return values.decision === 'error' ? { ...base, errorType: values.errorType, actionDone: values.actionDone } : base;
+}
+
+/** 마지막으로 보낸 저장 요청의 내용과 중복 방지 번호. */
+export interface SentRequest { fingerprint: string; idempotencyKey: string }
+
+/**
+ * 중복 방지 번호(idempotencyKey)를 정한다. 같은 검수 건에 같은 내용(판정·오류 유형·메모·조치 완료·version)을
+ * 다시 보내면 직전 번호를 그대로 쓴다. 응답만 못 받은 요청을 다시 보내도 서버가 한 번만 처리한다.
+ * 하나라도 다르면 새 번호를 만든다. 같은 번호를 쓰면 서버가 고친 내용을 무시하고 예전 결과를 돌려주기 때문이다.
+ */
+export function requestFor(previous: SentRequest | null, id: string, body: JudgmentBody, newKey: () => string): SentRequest {
+  const fingerprint = JSON.stringify([id, body.decision, body.errorType ?? null, body.actionDone ?? null, body.memo, body.version]);
+  return previous?.fingerprint === fingerprint ? previous : { fingerprint, idempotencyKey: newKey() };
 }
 
 /** 새 판정은 입력이 하나라도 있으면, 재판정은 저장된 판정과 다르면 변경 있음. */
