@@ -26,11 +26,12 @@ export function componentHelp(component: DeviceComponent, status: ComponentStatu
   }
 }
 
-/** 장비 한 대의 검수 가능 여부 설명. 하나라도 끊기면 검수 불가(V1-203). */
+/** 장비 한 대의 검수 가능 여부 설명. 하나라도 끊기면 검수할 수 없다(V1-203). */
 export function availabilityText(device: Device): string {
   if (device.connection === 'offline') {
     const since = device.offlineSince ? ` · ${formatTime(device.offlineSince)}부터` : '';
-    return `검수 불가 · ${disconnectedText(device)}${since}`;
+    // 상태 태그는 S-03과 같은 "검수 중단"이고, 이 문구는 원인과 결과(검수할 수 없음)를 설명한다.
+    return `${disconnectedText(device)}${since} · 이 장비는 검수할 수 없습니다`;
   }
   if (device.connection === 'connecting') return '연결 대기 · 연결되기 전까지 검수 결과가 들어오지 않습니다';
   if (device.session.status === 'inspecting') return '검수 가능 · 카메라 켜짐 · 연속 판독';
@@ -57,7 +58,8 @@ export function maskingWarning(device: Device) {
 export function lastCapture(info: DeviceInfo | undefined, timeline: Inspection[]): { at: string; sequenceNo: string | null } | null {
   const latest = timeline[timeline.length - 1];
   const serverAt = info?.lastCapturedAt ?? null;
-  if (latest && (!serverAt || latest.capturedAt >= serverAt)) return { at: latest.capturedAt, sequenceNo: latest.sequenceNo };
+  // 시각 형식(Z / +09:00)이 달라도 맞게 비교하도록 숫자로 바꿔 비교한다.
+  if (latest && (!serverAt || Date.parse(latest.capturedAt) >= Date.parse(serverAt))) return { at: latest.capturedAt, sequenceNo: latest.sequenceNo };
   return serverAt ? { at: serverAt, sequenceNo: null } : null;
 }
 

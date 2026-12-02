@@ -23,7 +23,7 @@ export function DevicesPage() {
   const infoOf = (id: string) => state.status === 'ready' ? state.data.find(info => info.id === id) : undefined;
   const count = (connection: Device['connection']) => devices.filter(device => device.connection === connection).length;
 
-  const pendingText = state.status === 'loading' ? '불러오는 중' : '—';
+  const pendingText = state.status === 'loading' ? '불러오는 중…' : '—';
 
   return (
     <div className="screen-stack">
@@ -41,7 +41,7 @@ export function DevicesPage() {
 
       <MaskingAlert devices={devices} />
 
-      <section className="panel" aria-labelledby="device-list-title">
+      <section className="panel" aria-labelledby="device-list-title" aria-busy={state.status === 'loading'}>
         <div className="panel-heading">
           <h2 id="device-list-title">장비 목록</h2>
           <p className="muted num" data-testid="device-list-summary">
@@ -64,7 +64,6 @@ export function DevicesPage() {
           rowKey="id"
           dataSource={devices}
           pagination={false}
-          aria-busy={state.status === 'loading'}
           locale={{ emptyText: '등록된 장비가 없습니다.' }}
           rowClassName={device => device.connection === 'offline' ? 'row-offline' : ''}
           columns={[

@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { StatusTag } from '../../../components/ui/StatusTag';
 import { usePageTitle } from '../../../hooks/usePageTitle';
-import { formatDate, formatTime } from '../../../utils/formatDate';
+import { formatDate, formatDay, formatTime } from '../../../utils/formatDate';
 import { componentLabels, componentStatusLabels, sessionStatusLabels } from '../../inspections/constants';
 import { componentOrder, deviceStatusTag } from '../../inspections/deviceStatus';
 import type { Device } from '../../inspections/types';
@@ -39,17 +39,19 @@ function DeviceDetail({ device }: { device: Device }) {
   const { inspections } = useInspectionStore();
   const load = useCallback(() => fetchDevice(device.id), [device.id]);
   const { state, reload } = useDeviceInfo(load);
+  // 실시간 상태에는 남아 있지만 서버에는 없는 장비(약국에서 빠진 장비 등)는 찾을 수 없음으로 안내한다.
+  if (state.status === 'error' && state.kind === 'not-found') return <DeviceNotFound />;
   const info = state.status === 'ready' ? state.data : undefined;
   const timeline = selectDeviceTimeline(inspections, device.id);
   const last = lastCapture(info, timeline);
   const status = deviceStatusTag(device);
   const masking = maskingView(device.maskingStatus);
   const offline = device.connection === 'offline';
-  const pending = state.status === 'loading' ? '불러오는 중' : '—';
+  const pending = state.status === 'loading' ? '불러오는 중…' : '—';
 
   return (
     <div className="screen-stack">
-      <Link className="back-link" to="/devices">← 장비 목록</Link>
+      <Link className="back-link" to="/devices"><span aria-hidden="true">←&nbsp;</span>장비 목록</Link>
       <div>
         <div className="device-detail-heading">
           <h1 className="device-detail-title">{device.name} <span className="muted">· {device.mode}</span></h1>
@@ -117,7 +119,7 @@ function DeviceDetail({ device }: { device: Device }) {
             <dt>AI 모델</dt>
             <dd translate="no">{info?.modelVersion ?? pending}</dd>
             <dt>등록일</dt>
-            <dd className="num">{info?.registeredAt ?? pending}</dd>
+            <dd className="num">{info ? formatDay(info.registeredAt) : pending}</dd>
           </dl>
         </section>
 

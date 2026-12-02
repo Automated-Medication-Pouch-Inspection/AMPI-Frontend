@@ -49,7 +49,7 @@ test.describe('4-4단계 장비 상태(S-06)', () => {
     await setComponent(page, '2호기 서버 통신', '끊김');
     const status = page.getByTestId('device-status-device-2');
     await expect(status).toContainText('검수 중단');
-    await expect(status).toContainText(/검수 불가 · 서버 통신 연결 끊김 · \d{2}:\d{2}:\d{2}부터/);
+    await expect(status).toContainText(/서버 통신 연결 끊김 · \d{2}:\d{2}:\d{2}부터 · 이 장비는 검수할 수 없습니다/);
     await expect(row(page, 'device-2')).toHaveClass(/row-offline/);
     await expect(page.getByTestId('device-list-summary')).toHaveText('전체 2대 · 연결 1 · 검수 중단 1 · 연결 대기 0');
     await expect(page.getByTestId('device-status-device-1')).toContainText('검수 가능'); // 다른 장비는 그대로
@@ -102,7 +102,7 @@ test.describe('4-4단계 장비 상태(S-06)', () => {
     await expect(page.getByTestId('detail-masking')).toContainText('작동');
 
     await setComponent(page, '1호기 Edge PC', '끊김');
-    await expect(page.getByTestId('device-availability')).toContainText('검수 불가 · Edge PC 연결 끊김');
+    await expect(page.getByTestId('device-availability')).toContainText('Edge PC 연결 끊김');
     await expect(page.getByTestId('component-edge')).toContainText('Edge PC 연결이 끊겨 이 장비는 검수할 수 없습니다.');
     await expect(page.getByTestId('component-camera')).toContainText('정상');
 

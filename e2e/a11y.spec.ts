@@ -343,7 +343,7 @@ test.describe('접근성(axe)', () => {
     await expect(page.getByTestId('version-list')).toContainText('1.4.2');
     await openDevPanel(page);
     await page.getByLabel('2호기 카메라', { exact: true }).selectOption({ label: '끊김' });
-    await expect(page.getByTestId('device-availability')).toContainText('검수 불가');
+    await expect(page.getByTestId('device-availability')).toContainText('이 장비는 검수할 수 없습니다');
     await expectNoNewViolations(page);
   });
 

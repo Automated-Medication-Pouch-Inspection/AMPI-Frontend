@@ -10,6 +10,6 @@ export interface DeviceInfo {
   modelVersion: string;
   /** 서버가 알고 있는 마지막 촬영 시각(V1-205). 없으면 null. 화면을 연 뒤 들어온 촬영이 더 최근이면 그 값을 쓴다. */
   lastCapturedAt: string | null;
-  /** 약국에 등록된 날 */
+  /** 약국에 등록된 날(YYYY-MM-DD, 한국 날짜) */
   registeredAt: string;
 }
