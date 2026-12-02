@@ -1,5 +1,5 @@
 import { ApiError } from '../lib/api/client';
-import type { Credentials, Pharmacy, Session, SessionUser } from '../features/auth/types';
+import type { Credentials, Pharmacy, Session, SessionUser, UserRole } from '../features/auth/types';
 
 // 개발 전용 가상 인증 서버. 서버 연동 시 features/auth/api.ts가 이 파일 대신 실제 요청을 쓴다.
 //
@@ -11,23 +11,44 @@ import type { Credentials, Pharmacy, Session, SessionUser } from '../features/au
 const SESSION_KEY = 'medilux-mock-session';
 export const DEMO_PASSWORD = 'medilux123';
 
-interface MockAccount extends SessionUser { password: string; pharmacyIds: string[] }
+/** 약국 소속. 역할·상태는 약국마다 따로 둔다(계정 관리 S-09는 선택한 약국 기준, 회의 안건 27). */
+export interface MockMembership { role: UserRole; status: 'active' | 'inactive' }
+export interface MockAccount { id: string; name: string; email: string; password: string; memberships: Record<string, MockMembership> }
 
-const pharmacies: Pharmacy[] = [
+export const pharmacies: Pharmacy[] = [
   { id: 'ph-medi', name: '메디약국' },
   { id: 'ph-hana', name: '하나약국' },
 ];
 
-const accounts: MockAccount[] = [
-  // 소속 약국이 두 곳 → 로그인 후 S-02 약국 선택
-  { id: 'u-kim', name: '김약사', email: 'kim@medilux.test', role: 'manager', password: DEMO_PASSWORD, pharmacyIds: ['ph-medi', 'ph-hana'] },
+const active = (role: UserRole): MockMembership => ({ role, status: 'active' });
+
+export const accounts: MockAccount[] = [
+  // 소속 약국이 두 곳 → 로그인 후 S-02 약국 선택. 두 약국의 관리약사.
+  { id: 'u-kim', name: '김약사', email: 'kim@medilux.test', password: DEMO_PASSWORD, memberships: { 'ph-medi': active('manager'), 'ph-hana': active('manager') } },
   // 소속 약국이 한 곳 → 바로 들어간다
-  { id: 'u-choi', name: '최약사', email: 'choi@medilux.test', role: 'pharmacist', password: DEMO_PASSWORD, pharmacyIds: ['ph-medi'] },
+  { id: 'u-choi', name: '최약사', email: 'choi@medilux.test', password: DEMO_PASSWORD, memberships: { 'ph-medi': active('pharmacist') } },
   // 소속 약국이 없음(소속 해제) → S-02에서 안내
-  { id: 'u-han', name: '한약사', email: 'han@medilux.test', role: 'pharmacist', password: DEMO_PASSWORD, pharmacyIds: [] },
+  { id: 'u-han', name: '한약사', email: 'han@medilux.test', password: DEMO_PASSWORD, memberships: {} },
+  // 4-3단계 계정 관리 시연: 판정 기록에 이름이 남아 있는 약사들
+  { id: 'u-park', name: '박약사', email: 'park@medilux.test', password: DEMO_PASSWORD, memberships: { 'ph-medi': active('pharmacist') } },
+  // 비활성화된 계정 → 로그인하면 "비활성화된 계정" 안내(403)
+  { id: 'u-lee', name: '이약사', email: 'lee@medilux.test', password: DEMO_PASSWORD, memberships: { 'ph-medi': { role: 'pharmacist', status: 'inactive' } } },
 ];
 
-export const demoAccounts = accounts.map(({ email, name, pharmacyIds }) => ({ email, name, pharmacyCount: pharmacyIds.length }));
+/** 활성 소속 약국 ID. 비활성 소속은 로그인·약국 선택에서 빠진다. */
+export function activePharmacyIds(account: MockAccount) {
+  return Object.entries(account.memberships).filter(([, membership]) => membership.status === 'active').map(([id]) => id);
+}
+
+/** 개발 패널 표시용. 계정 관리에서 바뀐 상태도 따라간다. */
+export function demoAccounts() {
+  return accounts.map(account => ({
+    email: account.email,
+    name: account.name,
+    pharmacyCount: activePharmacyIds(account).length,
+    inactive: Object.keys(account.memberships).length > 0 && activePharmacyIds(account).length === 0,
+  }));
+}
 
 interface StoredSession { userId: string; pharmacyId: string | null }
 
@@ -36,32 +57,37 @@ export interface AuthDevOptions {
   delayMs: number;
   /** 약국 선택을 권한 없음(403)으로 거부한다(소속이 해제된 약국 재현). */
   forbidPharmacy: boolean;
+  /** 계정 관리 요청을 서버 오류(500)로 실패시킨다. */
+  failAccounts: boolean;
 }
 
-let authDev: AuthDevOptions = { delayMs: 400, forbidPharmacy: false };
+let authDev: AuthDevOptions = { delayMs: 400, forbidPharmacy: false, failAccounts: false };
 const failedLogins = new Map<string, number>();
 /** 비밀번호 재설정 토큰(메모리). 실제로는 서버가 메일로 보낸다. */
 const resetTokens = new Map<string, { userId: string; expiresAt: number }>();
 /** 가상 메일함: 개발 화면에서 재설정 링크를 열 수 있게 마지막 메일을 보여 준다. */
-interface MockMail { to: string; link: string }
+export interface MockMail { kind: 'reset' | 'invite'; to: string; link: string }
 let lastMail: MockMail | null = null;
 const listeners = new Set<() => void>();
 
 const MAX_FAILED = 5;
 const RESET_TTL_MS = 30 * 60 * 1000;
 
+export function setLastMail(mail: MockMail | null) { lastMail = mail; refresh(); }
+export function getLastMail() { return lastMail; }
+
 function emit() { listeners.forEach(listener => listener()); }
 export function subscribeMockAuth(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
 
 let snapshot: { dev: AuthDevOptions; lastMail: MockMail | null } = { dev: authDev, lastMail };
 export function getMockAuthSnapshot() { return snapshot; }
-function refresh() { snapshot = { dev: authDev, lastMail }; emit(); }
+export function refresh() { snapshot = { dev: authDev, lastMail }; emit(); }
 
 export function setAuthDevOptions(patch: Partial<AuthDevOptions>) { authDev = { ...authDev, ...patch }; refresh(); }
 
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+export const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-function readStored(): StoredSession | null {
+export function readStored(): StoredSession | null {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
@@ -72,7 +98,7 @@ function readStored(): StoredSession | null {
   }
 }
 
-function writeStored(next: StoredSession | null) {
+export function writeStored(next: StoredSession | null) {
   try {
     if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     else sessionStorage.removeItem(SESSION_KEY);
@@ -81,16 +107,35 @@ function writeStored(next: StoredSession | null) {
   }
 }
 
+/** 세션의 역할은 선택한 약국에서의 역할이다. 아직 고르지 않았으면 첫 활성 소속의 역할. */
+function roleIn(account: MockAccount, pharmacyId: string | null): UserRole {
+  const membership = (pharmacyId && account.memberships[pharmacyId]) || account.memberships[activePharmacyIds(account)[0]];
+  return membership?.role ?? 'pharmacist';
+}
+
 function toSession(account: MockAccount, pharmacyId: string | null): Session {
-  const mine = pharmacies.filter(pharmacy => account.pharmacyIds.includes(pharmacy.id));
-  const { id, name, email, role } = account;
-  return { user: { id, name, email, role }, pharmacies: mine, pharmacy: mine.find(pharmacy => pharmacy.id === pharmacyId) ?? null };
+  const ids = activePharmacyIds(account);
+  const mine = pharmacies.filter(pharmacy => ids.includes(pharmacy.id));
+  const { id, name, email } = account;
+  return { user: { id, name, email, role: roleIn(account, pharmacyId) }, pharmacies: mine, pharmacy: mine.find(pharmacy => pharmacy.id === pharmacyId) ?? null };
 }
 
 function currentAccount() {
   const stored = readStored();
   const account = stored && accounts.find(row => row.id === stored.userId);
-  return account && stored ? { account, stored } : null;
+  if (!account || !stored) return null;
+  // 쓰는 중에 이 약국 소속이 비활성화되면 서버가 세션을 끝낸다(다음 요청부터 401).
+  if (stored.pharmacyId && account.memberships[stored.pharmacyId]?.status !== 'active') { writeStored(null); return null; }
+  return { account, stored };
+}
+
+/** 계정 관리 가상 API가 쓰는 서버 쪽 세션: 사용자 계정과 선택한 약국. */
+export function requireMockMember(): { account: MockAccount; pharmacyId: string; role: UserRole } {
+  const current = currentAccount();
+  if (!current) throw new ApiError('unauthorized', 401);
+  const { pharmacyId } = current.stored;
+  if (!pharmacyId) throw new ApiError('forbidden', 403);
+  return { account: current.account, pharmacyId, role: roleIn(current.account, pharmacyId) };
 }
 
 /**
@@ -129,8 +174,11 @@ export async function login({ email, password }: Credentials): Promise<Session> 
     throw new ApiError('unauthorized', 401);
   }
   failedLogins.delete(key);
+  const ids = activePharmacyIds(account);
+  // 모든 소속이 비활성화된 계정(임시값, 회의 안건 30). 비밀번호가 맞을 때만 알려 준다. 소속이 아예 없는 계정은 S-02에서 안내한다.
+  if (ids.length === 0 && Object.keys(account.memberships).length > 0) throw new ApiError('forbidden', 403);
   // 소속 약국이 한 곳이면 서버가 바로 선택한다.
-  const pharmacyId = account.pharmacyIds.length === 1 ? account.pharmacyIds[0] : null;
+  const pharmacyId = ids.length === 1 ? ids[0] : null;
   writeStored({ userId: account.id, pharmacyId });
   return toSession(account, pharmacyId);
 }
@@ -145,7 +193,7 @@ export async function selectPharmacy(pharmacyId: string): Promise<Session> {
   await wait(authDev.delayMs);
   const current = currentAccount();
   if (!current) throw new ApiError('unauthorized', 401);
-  if (authDev.forbidPharmacy || !current.account.pharmacyIds.includes(pharmacyId)) throw new ApiError('forbidden', 403);
+  if (authDev.forbidPharmacy || !activePharmacyIds(current.account).includes(pharmacyId)) throw new ApiError('forbidden', 403);
   writeStored({ userId: current.account.id, pharmacyId });
   return toSession(current.account, pharmacyId);
 }
@@ -158,7 +206,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   if (!account) return;
   const token = crypto.randomUUID();
   resetTokens.set(token, { userId: account.id, expiresAt: Date.now() + RESET_TTL_MS });
-  lastMail = { to: account.email, link: `/password-reset/new?token=${token}` };
+  lastMail = { kind: 'reset', to: account.email, link: `/password-reset/new?token=${token}` };
   refresh();
 }
 
