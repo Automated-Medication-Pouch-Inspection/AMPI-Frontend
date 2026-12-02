@@ -333,3 +333,4 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .masking-row { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; }
 @media (max-width: 900px) { .device-detail-grid { grid-template-columns: 1fr; } }
 .device-detail-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.auth-signup-note { margin: 0; text-align: center; text-wrap: pretty; word-break: keep-all; }
