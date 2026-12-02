@@ -224,4 +224,34 @@ test.describe('동시 판정 충돌', () => {
     await expect(page.getByRole('dialog', { name: '다른 약사가 먼저 판정했습니다' })).toBeVisible();
     await expect(page.getByTestId('save-request-count')).toHaveText('서버에 도달한 저장 요청 1회');
   });
+
+  test('응답만 끊긴 저장을 같은 내용으로 다시 보내면 같은 번호로 한 번만 처리되고 내 판정으로 저장 완료', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '다음 저장은 서버에 반영하고 응답만 끊기(네트워크 오류)', true);
+    await openFromLive(page, '1호기 #0142');
+    await page.getByText('AI 오검출', { exact: true }).click();
+    await page.getByLabel('메모').fill('그림자');
+    await page.getByRole('button', { name: '판정 저장' }).click();
+    await expect(page.locator('.save-error')).toContainText('네트워크 연결이 끊겨');
+    await expect(page.getByTestId('save-request-count')).toHaveText('서버에 도달한 저장 요청 1회');
+    await page.getByRole('button', { name: '판정 저장' }).click();
+    // 같은 번호라 서버는 처리한 결과를 돌려준다. "다른 약사가 먼저 판정" 확인 창이 뜨지 않는다.
+    await expect(page).toHaveURL(/\/live$/);
+    await expect(page.locator('.flash-notice')).toContainText('1호기 #0142 판정이 저장됐습니다 · AI 오검출');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('save-request-count')).toHaveText('서버에 도달한 저장 요청 1회');
+  });
+
+  test('응답이 끊긴 뒤 내용을 고쳐 다시 보내면 새 번호라 고친 내용이 무시되지 않음', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '다음 저장은 서버에 반영하고 응답만 끊기(네트워크 오류)', true);
+    await openFromLive(page, '1호기 #0142');
+    await page.getByText('AI 오검출', { exact: true }).click();
+    await page.getByRole('button', { name: '판정 저장' }).click();
+    await expect(page.locator('.save-error')).toContainText('네트워크 연결이 끊겨');
+    await page.getByLabel('메모').fill('고친 메모');
+    await page.getByRole('button', { name: '판정 저장' }).click();
+    // 새 요청으로 서버에 닿는다(예전 결과를 그대로 돌려받지 않는다).
+    await expect(page.getByTestId('save-request-count')).toHaveText('서버에 도달한 저장 요청 2회');
+  });
 });

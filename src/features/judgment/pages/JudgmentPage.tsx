@@ -17,7 +17,7 @@ import { JudgmentForm, type JudgmentFormHandle } from '../components/JudgmentFor
 import { JudgmentHistory } from '../components/JudgmentHistory';
 import { JudgmentInfo } from '../components/JudgmentInfo';
 import { NeighborCaptures } from '../components/NeighborCaptures';
-import { canJudge, canRejudge, emptyValues, isDirty, sameJudgment, saveErrorMessage, toInput, validate, valuesFromJudgment, type FieldError, type FormValues } from '../judgmentRules';
+import { canJudge, canRejudge, emptyValues, isDirty, sameJudgment, requestFor, saveErrorMessage, toInput, validate, valuesFromJudgment, type FieldError, type FormValues, type SentRequest } from '../judgmentRules';
 import { useReturnTarget } from '../useReturnTarget';
 
 // S-04 이상 약포지 판정과 재판정(V1-405~410). 직전·직후로 이동하면 id를 key로 줘서 폼을 새 검수 건 기준으로 초기화한다.
@@ -65,6 +65,8 @@ function JudgmentScreen({ id }: { id: string }) {
   const [conflictOpen, setConflictOpen] = useState(false);
   const [seenVersion, setSeenVersion] = useState(item?.version);
   const savingRef = useRef(false);
+  // 마지막 저장 요청. 같은 내용을 다시 보내면 같은 중복 방지 번호를 쓴다.
+  const sentRef = useRef<SentRequest | null>(null);
   const formRef = useRef<JudgmentFormHandle>(null);
   const rejudgeButtonRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLDivElement>(null);
@@ -238,7 +240,10 @@ function JudgmentScreen({ id }: { id: string }) {
     setSaveError(null);
     setStatus(null);
     try {
-      const result = await saveJudgment(item.id, toInput(values, override ?? active.baseVersion, crypto.randomUUID()));
+      const body = toInput(values, override ?? active.baseVersion);
+      const sent = requestFor(sentRef.current, item.id, body, () => crypto.randomUUID());
+      sentRef.current = sent;
+      const result = await saveJudgment(item.id, { ...body, idempotencyKey: sent.idempotencyKey });
       const saved = result.inspection.judgment!;
       const parts = [
         revised ? `${item.deviceName} ${item.sequenceNo} 판정을 변경했습니다` : `${item.deviceName} ${item.sequenceNo} 판정이 저장됐습니다`,
