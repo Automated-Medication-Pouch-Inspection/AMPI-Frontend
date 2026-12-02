@@ -6,8 +6,8 @@ import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { login } from '../api';
 import { loginErrorMessage, safeReturnPath, signOutMessage, validateLogin, type AuthField as FieldName, type AuthFieldError } from '../authRules';
-import { AuthField } from '../components/AuthField';
-import { PasswordInput } from '../components/PasswordInput';
+import { FormField } from '../../../components/form/FormField';
+import { PasswordInput } from '../../../components/form/PasswordInput';
 import { SessionLoading } from '../components/RouteGuards';
 import { loadSession, setSession, useAuth } from '../sessionStore';
 import type { LoginState } from '../useSignOut';
@@ -70,7 +70,7 @@ export function LoginPage() {
         {formError && <div className="save-error" data-testid="login-error"><strong>로그인하지 못했습니다</strong><span>{formError}</span></div>}
       </div>
       <form className="form-stack" noValidate onSubmit={event => void handleSubmit(event)} aria-label="로그인">
-        <AuthField id="login-email" label="이메일" error={errorFor('email')}>
+        <FormField id="login-email" label="이메일" error={errorFor('email')}>
           {describedBy => (
             <Input
               id="login-email"
@@ -90,8 +90,8 @@ export function LoginPage() {
               onChange={event => { setEmail(event.target.value); setErrors(current => current.filter(error => error.field !== 'email')); }}
             />
           )}
-        </AuthField>
-        <AuthField id="login-password" label="비밀번호" error={errorFor('password')}>
+        </FormField>
+        <FormField id="login-password" label="비밀번호" error={errorFor('password')}>
           {describedBy => (
             <PasswordInput
               id="login-password"
@@ -105,7 +105,7 @@ export function LoginPage() {
               onChange={event => { setPassword(event.target.value); setErrors(current => current.filter(error => error.field !== 'password')); }}
             />
           )}
-        </AuthField>
+        </FormField>
         <Button type="primary" htmlType="submit" size="large" block loading={pending} aria-disabled={pending}>
           {pending ? '로그인 중…' : '로그인'}
         </Button>
