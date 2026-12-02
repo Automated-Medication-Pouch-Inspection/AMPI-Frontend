@@ -169,6 +169,9 @@ test.describe('사용자 메뉴·로그아웃(V1-604)', () => {
     await expect(page.getByTestId('user-menu-info')).toBeVisible();
     // 열면 첫 항목으로 포커스가 간다.
     await expect(page.getByRole('menuitem', { name: '약국 변경' })).toBeFocused();
+    // 김약사는 관리약사라 "계정 관리"(4-3단계)가 사이에 있다.
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: '계정 관리' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('menuitem', { name: '로그아웃' })).toBeFocused();
     await page.keyboard.press('Enter');
