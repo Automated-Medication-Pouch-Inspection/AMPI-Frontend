@@ -1,6 +1,9 @@
 import { Button, Checkbox, InputNumber } from 'antd';
 import { useMatch } from 'react-router-dom';
+import { useSyncExternalStore } from 'react';
 import { setDevOptions } from './mockStore';
+import { expireMockSession, getMockAuthSnapshot, setAuthDevOptions, subscribeMockAuth } from './mockAuth';
+import { getIdleConfig, setIdleConfig, subscribeIdleConfig } from '../features/auth/idleConfig';
 import { captureOnDevice, judgeAsOtherPharmacist, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, useMockServer } from './mockRealtime';
 import { useInspectionStore } from '../features/inspections/useInspectionStore';
 import { useAlerts } from '../features/alerts/alertStore';
@@ -18,6 +21,8 @@ export function DevMockPanel() {
   const { soundPlays } = useAlerts();
   const d2 = server.devices['device-2'];
   const openedId = useMatch('/inspections/:id')?.params.id;
+  const idle = useSyncExternalStore(subscribeIdleConfig, getIdleConfig, getIdleConfig);
+  const auth = useSyncExternalStore(subscribeMockAuth, getMockAuthSnapshot, getMockAuthSnapshot);
   return (
     <details className="dev-panel">
       <summary>개발용 시연 설정</summary>
@@ -44,6 +49,20 @@ export function DevMockPanel() {
           <Button size="small" disabled={!openedId} onClick={() => openedId && judgeAsOtherPharmacist(openedId)}>열린 약포지를 박약사가 판정(실시간)</Button>
           {!openedId && <span className="muted small">약포지 판정 화면에서 사용할 수 있습니다.</span>}
         </div>
+
+        <h3 className="dev-subtitle">인증(가상)</h3>
+        <div className="dev-row wrap">
+          <Button size="small" onClick={expireMockSession}>서버 세션 만료(다음 요청부터 401)</Button>
+        </div>
+        <Checkbox checked={auth.dev.forbidPharmacy} onChange={event => setAuthDevOptions({ forbidPharmacy: event.target.checked })}>약국 선택을 권한 없음(403)으로 거부</Checkbox>
+        <label className="dev-row">
+          자동 로그아웃(초)
+          <InputNumber min={2} max={3600} value={Math.round(idle.timeoutMs / 1000)} onChange={value => setIdleConfig({ ...idle, timeoutMs: (value ?? 900) * 1000 })} aria-label="자동 로그아웃 시간(초)" />
+        </label>
+        <label className="dev-row">
+          경고 표시(초)
+          <InputNumber min={1} max={600} value={Math.round(idle.warningMs / 1000)} onChange={value => setIdleConfig({ ...idle, warningMs: (value ?? 60) * 1000 })} aria-label="자동 로그아웃 경고 시간(초)" />
+        </label>
 
         <h3 className="dev-subtitle">실시간 이벤트(가상)</h3>
         <label className="dev-row">

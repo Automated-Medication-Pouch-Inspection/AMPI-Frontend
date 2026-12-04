@@ -1,6 +1,7 @@
 import { ApiError } from '../lib/api/client';
 import type { Decision, Device, DeviceComponents, DeviceConnection, DeviceOutage, HistoryPage, HistorySearch, Inspection, InspectionId, Judgment, JudgmentConflict, JudgmentInput, SaveResult } from '../features/inspections/types';
 import type { RealtimeEvent, RealtimeLinkStatus } from '../features/inspections/realtimeEvents';
+import { requireMockUser } from './mockAuth';
 import { DEMO_TODAY, demoArchive, demoDevices, demoInspections, shiftDate } from './inspections';
 
 // 개발 전용 메모리 저장소. 새로고침하면 초기화된다. 서버 연동 시 features/inspections/api.ts가 이 파일 대신 실제 요청을 쓴다.
@@ -187,9 +188,11 @@ function replaceInspection(next: Inspection) {
   archive = archive.map(item => item.id === next.id ? next : item);
 }
 
-export async function saveJudgment(id: InspectionId, input: JudgmentInput, judgedBy: string): Promise<SaveResult> {
+export async function saveJudgment(id: InspectionId, input: JudgmentInput): Promise<SaveResult> {
   // 브라우저가 오프라인이면 요청이 서버에 닿지 않는다.
   if (!navigator.onLine) throw new ApiError('network', null);
+  // 판정자는 서버가 로그인 세션으로 정한다. 세션이 없으면 401.
+  const judgedBy = requireMockUser().name;
   const repeated = handledKeys.get(input.idempotencyKey);
   if (repeated) return repeated;
   saveRequestCount += 1;
@@ -241,6 +244,7 @@ const periodDays: Record<HistorySearch['period'], { from: number; to: number }> 
 /** 이력 조회(서버 역할). 필터·기간·최신순 정렬·페이지 나눔을 여기서 한다. */
 export async function queryHistory(search: HistorySearch): Promise<HistoryPage> {
   if (!navigator.onLine) throw new ApiError('network', null);
+  requireMockUser();
   await wait(dev.historyDelayMs);
   if (!navigator.onLine) throw new ApiError('network', null);
   if (dev.failHistory) throw new ApiError('server', 500, 'demo-request');

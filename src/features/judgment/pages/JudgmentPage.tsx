@@ -6,7 +6,8 @@ import { showNotice } from '../../../components/ui/noticeStore';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { formatTime } from '../../../utils/formatDate';
-import { conflictCurrent, demoPharmacist, saveJudgment } from '../../inspections/api';
+import { useSession } from '../../auth/sessionStore';
+import { conflictCurrent, saveJudgment } from '../../inspections/api';
 import { decisionLabels, errorTypeLabels } from '../../inspections/constants';
 import { isMaskingBlocked } from '../../inspections/masking';
 import type { Inspection, Judgment } from '../../inspections/types';
@@ -52,6 +53,8 @@ function JudgmentScreen({ id }: { id: string }) {
   const { target, entryState } = useReturnTarget();
   const navigate = useNavigate();
   const [modal, modalHolder] = Modal.useModal();
+  // 재판정 확인 조건: 판정자가 로그인한 약사 본인인지(V1-410). 이름으로 비교하는 것은 판정 기록이 이름만 갖고 있어서다(서버 연동 시 사용자 ID로 바꾼다).
+  const me = useSession()?.user.name;
 
   const [edit, setEdit] = useState<EditSession | null>(null);
   const [values, setValues] = useState<FormValues>(emptyValues);
@@ -160,7 +163,7 @@ function JudgmentScreen({ id }: { id: string }) {
     if (!item?.judgment) return;
     const base = item;
     const judgment = item.judgment;
-    if (judgment.judgedBy === demoPharmacist) { startRevise(base); return; }
+    if (judgment.judgedBy === me) { startRevise(base); return; }
     modal.confirm({
       title: '다른 약사의 판정을 변경할까요?',
       content: `${describeJudgment(judgment)}. 변경하면 기존 판정은 판정 기록에 남습니다.`,
@@ -319,7 +322,7 @@ function JudgmentScreen({ id }: { id: string }) {
             <div className="rejudge-row">
               <Button ref={rejudgeButtonRef} size="large" onClick={requestRevise}>판정 변경</Button>
               <p className="muted small">
-                {item.judgment!.judgedBy === demoPharmacist
+                {item.judgment!.judgedBy === me
                   ? '판정을 바꾸면 기존 판정은 판정 기록에 남습니다.'
                   : `${item.judgment!.judgedBy}의 판정입니다. 변경하기 전에 다시 확인합니다. 기존 판정은 판정 기록에 남습니다.`}
               </p>

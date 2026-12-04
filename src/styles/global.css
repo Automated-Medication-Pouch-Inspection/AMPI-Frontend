@@ -35,7 +35,14 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .sound-toggle.off { color: var(--muted); text-decoration: line-through; }
 .unconfirmed-badge { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 16px; background: var(--danger-bg); color: var(--danger); font-weight: 600; }
 .unconfirmed-badge b { font-variant-numeric: tabular-nums; }
-.avatar { border-radius: 50%; background: var(--primary-bg); color: var(--primary); width: 36px; height: 36px; display: grid; place-items: center; font-weight: 700; }
+.avatar { border: 0; border-radius: 50%; background: var(--primary-bg); color: var(--primary); width: 40px; height: 40px; display: grid; place-items: center; font: inherit; font-weight: 700; cursor: pointer; }
+.user-menu { position: relative; }
+/* 메뉴를 좁은 아바타 영역 안에 그리므로 너비를 내용에 맞춘다. */
+.user-menu .ant-dropdown { width: max-content; min-width: 220px; max-width: 320px; white-space: normal; z-index: 900; } /* 모달(자동 로그아웃 경고·만료 창) 아래에 그린다 */
+.avatar:hover { box-shadow: 0 0 0 2px var(--primary); }
+.user-menu-info { display: grid; gap: 2px; padding: 4px 0; color: var(--text); }
+.user-menu-info span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.idle-countdown { font-variant-numeric: tabular-nums; }
 .topnav { display: flex; gap: 24px; }
 .topnav a, .nav-placeholder { display: inline-flex; align-items: center; min-height: 48px; padding: 0 2px; white-space: nowrap; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
 .topnav a:hover { color: var(--text); }
@@ -133,6 +140,30 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
 .field.inline { min-width: 160px; }
 .field.inline > label { margin-bottom: 0; }
+
+/* 인증 화면(S-01·S-01R·S-02) */
+.auth-shell { min-height: 100vh; background: var(--background); }
+.auth-header { display: flex; align-items: baseline; gap: 14px; padding: 18px 28px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.auth-main { display: grid; justify-items: center; align-content: start; gap: 20px; padding: 56px 16px 40px; }
+.auth-main:focus { outline: none; }
+.auth-card { width: min(100%, 440px); display: grid; gap: 16px; padding: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.auth-card h1 { margin: 0; font-size: 24px; text-wrap: balance; }
+.auth-card > p { margin: 0; }
+.auth-card .notice-inline { margin: 0; }
+.auth-card .notice-inline p { margin: 4px 0 0; }
+.auth-status:empty { display: none; }
+.auth-links { text-align: center; }
+.auth-links .ant-btn-link { padding: 0; }
+.auth-loading { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 40vh; color: var(--muted); }
+.field-help { margin: 0; }
+.password-row { display: flex; gap: 8px; }
+.password-row .ant-input { flex: 1; }
+.pharmacy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pharmacy-option.ant-btn { height: auto; min-height: 56px; justify-content: space-between; gap: 12px; font-weight: 600; white-space: normal; text-align: left; }
+.pharmacy-option.ant-btn > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.auth-dev-panel { width: min(100%, 440px); }
+.dev-accounts { margin: 0; padding-left: 18px; font-size: 13px; }
+.dev-mail { display: grid; gap: 4px; font-size: 13px; }
 
 /* 개발용 패널 */
 .dev-panel { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 14px; background: var(--dev-bg); }
@@ -254,3 +285,5 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .ant-tag.status-tag.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
 .ant-tag.status-tag.info { color: var(--info); background: var(--info-bg); border-color: var(--info-border); }
 .ant-tag.status-tag.neutral { color: var(--neutral); background: var(--neutral-bg); border-color: var(--neutral-border); }
+.ant-result .ant-result-subtitle { color: var(--muted); }
+.result-title { margin: 0; font-size: 24px; font-weight: 600; color: var(--text); }

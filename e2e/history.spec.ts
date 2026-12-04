@@ -171,9 +171,15 @@ test.describe('S-05 검수 이력', () => {
     await waitLoaded(page);
     await page.locator('#filter-period').focus();
     await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
+    // 드롭다운이 열리기 전에 방향키를 누르면 무시된다(전체 실행 부하에서 간헐 실패).
+    await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
+    // 부하가 걸리면 antd가 열린 직후의 방향키를 놓친다(4-1 이전부터 있던 간헐 실패). 다른 기간이 활성화될 때까지 다시 누른다.
+    await expect(async () => {
+      await page.keyboard.press('ArrowDown');
+      await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option-active')).not.toHaveText('오늘', { timeout: 500 });
+    }).toPass({ timeout: 5000 });
     await page.keyboard.press('Enter');
+    await expect(page.locator('.ant-select').filter({ has: page.locator('#filter-period') })).not.toContainText('오늘');
     await page.getByRole('button', { name: '조회', exact: true }).focus();
     await page.keyboard.press('Enter');
     // 조회 전 결과 문구가 남아 있어 waitLoaded만으로는 새 조회를 기다리지 못한다. URL이 바뀔 때까지 기다린다.

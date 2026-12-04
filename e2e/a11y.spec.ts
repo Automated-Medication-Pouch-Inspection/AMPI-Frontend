@@ -157,4 +157,93 @@ test.describe('접근성(axe)', () => {
     await expect(page.locator('.notice-inline.warning')).toBeVisible();
     await expectNoNewViolations(page);
   });
+
+  // 4-2단계: 인증·약국 선택
+  test.describe('로그인 전', () => {
+    test.use({ signedIn: false });
+
+    test('로그인 기본', async ({ page }) => {
+      await page.goto('/login');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('로그인');
+      await expectNoNewViolations(page);
+    });
+
+    test('로그인 입력 오류·실패 문구', async ({ page }) => {
+      await page.goto('/login');
+      await page.getByRole('button', { name: '로그인', exact: true }).click();
+      await expect(page.locator('#login-email-error')).toBeVisible();
+      await expectNoNewViolations(page);
+      await page.getByLabel('이메일').fill('kim@medilux.test');
+      await page.getByLabel('비밀번호', { exact: true }).fill('wrong-pass1');
+      await page.getByRole('button', { name: '로그인', exact: true }).click();
+      await expect(page.getByTestId('login-error')).toBeVisible();
+      await expectNoNewViolations(page);
+    });
+
+    test('비밀번호 재설정 메일 보냄', async ({ page }) => {
+      await page.goto('/password-reset');
+      await page.getByLabel('이메일').fill('choi@medilux.test');
+      await page.getByRole('button', { name: '재설정 메일 받기' }).click();
+      await expect(page.getByTestId('reset-sent')).toBeVisible();
+      await expectNoNewViolations(page);
+    });
+
+    test('새 비밀번호 입력 오류', async ({ page }) => {
+      await page.goto('/password-reset');
+      await page.getByLabel('이메일').fill('choi@medilux.test');
+      await page.getByRole('button', { name: '재설정 메일 받기' }).click();
+      await openDevPanel(page);
+      await page.getByTestId('dev-mail').getByRole('link', { name: '재설정 링크 열기' }).click();
+      await page.getByRole('button', { name: '비밀번호 바꾸기' }).click();
+      await expect(page.locator('#new-password-error')).toBeVisible();
+      await expectNoNewViolations(page);
+    });
+
+    test('만료된 재설정 링크', async ({ page }) => {
+      await page.goto('/password-reset/new?token=bad-token');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('링크가 만료됐거나 이미 사용됐습니다');
+      await expectNoNewViolations(page);
+    });
+
+    test('약국 선택', async ({ page }) => {
+      await page.goto('/login');
+      await page.getByLabel('이메일').fill('kim@medilux.test');
+      await page.getByLabel('비밀번호', { exact: true }).fill('medilux123');
+      await page.getByRole('button', { name: '로그인', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('약국 선택');
+      await expectNoNewViolations(page);
+    });
+  });
+
+  test('사용자 메뉴 열림', async ({ page }) => {
+    await page.goto('/live');
+    await page.getByTestId('user-menu').click();
+    await expect(page.getByTestId('user-menu-info')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('자동 로그아웃 경고(미저장 판정)', async ({ page }) => {
+    await page.goto('/live');
+    await openDevPanel(page);
+    const warning = page.getByLabel('자동 로그아웃 경고 시간(초)');
+    await warning.fill('20');
+    await warning.press('Tab');
+    const timeout = page.getByLabel('자동 로그아웃 시간(초)');
+    await timeout.fill('21');
+    await timeout.press('Tab');
+    await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
+    await page.getByLabel('메모').fill('확인 중');
+    await expect(page.getByTestId('idle-unsaved')).toBeVisible({ timeout: 5000 });
+    await expectNoNewViolations(page);
+  });
+
+  test('로그인 만료 창', async ({ page }) => {
+    await page.goto('/history');
+    await waitLoaded(page);
+    await openDevPanel(page);
+    await page.getByRole('button', { name: '서버 세션 만료(다음 요청부터 401)' }).click();
+    await page.getByRole('button', { name: '조회', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: '로그인이 만료됐습니다' })).toBeVisible();
+    await expectNoNewViolations(page);
+  });
 });

@@ -1,0 +1,116 @@
+import { Button, Input } from 'antd';
+import type { InputRef } from 'antd';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { usePageTitle } from '../../../hooks/usePageTitle';
+import { ApiError } from '../../../lib/api/client';
+import { login } from '../api';
+import { loginErrorMessage, safeReturnPath, signOutMessage, validateLogin, type AuthField as FieldName, type AuthFieldError } from '../authRules';
+import { AuthField } from '../components/AuthField';
+import { PasswordInput } from '../components/PasswordInput';
+import { SessionLoading } from '../components/RouteGuards';
+import { loadSession, setSession, useAuth } from '../sessionStore';
+import type { LoginState } from '../useSignOut';
+
+// S-01 로그인(V1-101). 로그인 버튼은 항상 활성(D-002와 같은 기준), 오류는 칸 옆에 표시하고 첫 오류 칸으로 포커스를 옮긴다.
+export function LoginPage() {
+  usePageTitle('로그인');
+  const auth = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const state = (location.state ?? {}) as LoginState;
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<AuthFieldError[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const emailRef = useRef<InputRef>(null);
+  const passwordRef = useRef<InputRef>(null);
+  const formErrorRef = useRef<HTMLDivElement>(null);
+  const returnPath = safeReturnPath(state.from);
+  useEffect(() => { void loadSession(); }, []);
+
+  if (auth.status === 'loading') return <SessionLoading />;
+  // 이미 로그인했으면 로그인 화면을 건너뛴다(약국을 아직 고르지 않았으면 RequirePharmacy가 S-02로 보낸다).
+  if (auth.status === 'authenticated' && !pending) return <Navigate to={returnPath} replace />;
+
+  const errorFor = (field: FieldName) => errors.find(error => error.field === field)?.message;
+  const focus = (field: FieldName) => (field === 'email' ? emailRef : passwordRef).current?.focus();
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    const found = validateLogin(email, password);
+    setErrors(found);
+    setFormError(null);
+    if (found.length) { focus(found[0].field); return; }
+    setPending(true);
+    try {
+      const session = await login({ email: email.trim(), password });
+      setSession(session);
+      // 약국이 여러 곳이면 S-02를 거쳐 돌아간다.
+      if (session.pharmacy) navigate(returnPath, { replace: true });
+      else navigate('/select-pharmacy', { replace: true, state: { from: returnPath } satisfies LoginState });
+    } catch (cause) {
+      setPending(false);
+      setPassword('');
+      setFormError(loginErrorMessage(cause instanceof ApiError ? cause.kind : 'server'));
+      requestAnimationFrame(() => formErrorRef.current?.focus());
+    }
+  }
+
+  return (
+    <>
+      <h1>로그인</h1>
+      <p className="muted">약국에서 받은 계정의 이메일과 비밀번호를 입력하세요.</p>
+      <div role="status" className="auth-status">
+        {state.reason && !formError && <p className="notice-inline" data-testid="login-reason">{signOutMessage(state.reason)}</p>}
+      </div>
+      <div ref={formErrorRef} tabIndex={-1} role="alert" className="save-error-region">
+        {formError && <div className="save-error" data-testid="login-error"><strong>로그인하지 못했습니다</strong><span>{formError}</span></div>}
+      </div>
+      <form className="form-stack" noValidate onSubmit={event => void handleSubmit(event)} aria-label="로그인">
+        <AuthField id="login-email" label="이메일" error={errorFor('email')}>
+          {describedBy => (
+            <Input
+              id="login-email"
+              ref={emailRef}
+              type="email"
+              name="email"
+              autoComplete="username"
+              inputMode="email"
+              spellCheck={false}
+              autoCapitalize="none"
+              placeholder="예: name@pharmacy.kr…"
+              value={email}
+              status={errorFor('email') ? 'error' : undefined}
+              aria-invalid={Boolean(errorFor('email'))}
+              aria-describedby={describedBy}
+              readOnly={pending}
+              onChange={event => { setEmail(event.target.value); setErrors(current => current.filter(error => error.field !== 'email')); }}
+            />
+          )}
+        </AuthField>
+        <AuthField id="login-password" label="비밀번호" error={errorFor('password')}>
+          {describedBy => (
+            <PasswordInput
+              id="login-password"
+              ref={passwordRef}
+              name="password"
+              autoComplete="current-password"
+              value={password}
+              invalid={Boolean(errorFor('password'))}
+              describedBy={describedBy}
+              readOnly={pending}
+              onChange={event => { setPassword(event.target.value); setErrors(current => current.filter(error => error.field !== 'password')); }}
+            />
+          )}
+        </AuthField>
+        <Button type="primary" htmlType="submit" size="large" block loading={pending} aria-disabled={pending}>
+          {pending ? '로그인 중…' : '로그인'}
+        </Button>
+      </form>
+      <p className="auth-links"><Link to="/password-reset">비밀번호를 잊으셨나요?</Link></p>
+    </>
+  );
+}
