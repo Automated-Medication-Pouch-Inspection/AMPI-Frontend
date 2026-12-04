@@ -186,7 +186,7 @@
 | 11 | 직접 URL 복귀 기준 | 없음 | **확정 D-004**: `/live` |
 | 12 | 수동 일시정지 중 장비 복구 시 | V1-608 자동 재개 vs V1-310 | 수동 일시정지 유지(3단계 임시 적용, 팀 확인 전) |
 | 13 | 새 처방 시작 후 이전 미확인 건 | V1-305 "확인할 때까지 고정" | 유지 |
-| 14 | 동시 판정 충돌 | V1-410, E-02 재판정 모달 | 먼저 저장된 판정 우선, 뒤 요청은 충돌 응답 → 재판정 확인 |
+| 14 | 동시 판정 충돌 | V1-410, E-02 재판정 모달 | 먼저 저장된 판정 우선, 뒤 요청은 충돌 응답 → 재판정 확인(4-1단계 임시 적용, 팀 확인 전. 회의 안건 1·14) |
 | 15 | 마스킹 실패 건의 판정 입력 허용 | 없음 | 이미지 없이 판정 불가(제안). 약사 업무 방식 확인 필요 |
 | 16 | 판독 불가·마스킹 "다시 시도"의 의미 | E-01 버튼만 있음 | 재조회인지 재촬영 요청인지 확정 |
 | 17 | 합산 알림의 목적지 | V1-605 "여러 건은 건수로 묶음" | S-03 미확인 목록(3단계 임시 적용, 팀 확인 전) |
@@ -196,8 +196,9 @@
 
 ### 5-3. 실제 API·실시간 이벤트에 필요한 필드
 
-- 검수 건: `id`(전역 고유), `deviceId`, `deviceName`, `sequenceNo`(#0142), `capturedAt`, `expectedCount`, `detectedCount | null`, `aiResult`, `detections[]`(검출 위치), `image { url | null, maskingStatus }`, `prevId`, `nextId`, `judgment | null { decision, errorType, memo, actionDone, actionDoneAt, judgedBy, judgedAt }`, `version`.
+- 검수 건: `id`(전역 고유), `deviceId`, `deviceName`, `sequenceNo`(#0142), `capturedAt`, `expectedCount`, `detectedCount | null`, `aiResult`, `detections[]`(검출 위치), `image { url | null, maskingStatus }`, `prevId`, `nextId`, `judgment | null { decision, errorType, memo, actionDone, actionDoneAt, judgedBy, judgedAt }`, `judgmentHistory[]`(재판정 전 판정, 오래된 순, 4-1단계 가정), `version`.
 - 저장 요청: `decision`, `errorType?`, `memo?`, `actionDone?`, `version`, `idempotencyKey`. 응답: 저장된 판정 + 새 `version`. 오류: 401·403·404·409(충돌, 현재 판정 포함)·422(검증)·5xx 구분.
+- 재판정(4-1단계 가정): 같은 저장 요청을 쓴다. 요청 `version`이 서버와 같으면 기존 판정을 `judgmentHistory`로 옮기고 저장한다. 다르면 409 본문 `{ current: 검수 건 }`. 재판정 권한은 서버가 검사한다(403). 프런트 가정은 `src/features/inspections/api.ts`의 `saveJudgment`·`conflictCurrent`에 있다.
 - 실시간 이벤트: `inspection.created`, `inspection.judged`(다른 약사 저장 반영), `device.status`, `session.status`, `masking.status`, `summary.updated`. 각 이벤트에 `occurredAt`과 순서 번호(재연결 후 누락 복구용).
 - 이력 조회: 필터 값 목록, `page`, `pageSize`, `total`, 정렬.
 

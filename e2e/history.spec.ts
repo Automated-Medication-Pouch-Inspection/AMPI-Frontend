@@ -176,6 +176,8 @@ test.describe('S-05 검수 이력', () => {
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: '조회', exact: true }).focus();
     await page.keyboard.press('Enter');
+    // 조회 전 결과 문구가 남아 있어 waitLoaded만으로는 새 조회를 기다리지 못한다. URL이 바뀔 때까지 기다린다.
+    await expect(page).toHaveURL(/period=(yesterday|7d|30d)/);
     await waitLoaded(page);
     expect(['yesterday', '7d', '30d']).toContain(query(page).period);
   });

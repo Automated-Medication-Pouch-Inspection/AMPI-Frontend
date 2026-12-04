@@ -12,12 +12,15 @@ interface Props {
   saving: boolean;
   saveError: string | null;
   onSave: () => void;
+  /** 재판정이면 저장 버튼 문구를 바꾸고 변경 취소 버튼을 보여 준다. */
+  revising?: boolean;
+  onCancel?: () => void;
 }
 
 export interface JudgmentFormHandle { focusField: (field: FieldName) => void; focusSaveError: () => void }
 
 // 판정 저장 버튼은 항상 활성(D-002). 저장 중에만 잠그고 "저장 중…"으로 표시한다.
-export const JudgmentForm = forwardRef<JudgmentFormHandle, Props>(function JudgmentForm({ values, onChange, fieldErrors, saving, saveError, onSave }, ref) {
+export const JudgmentForm = forwardRef<JudgmentFormHandle, Props>(function JudgmentForm({ values, onChange, fieldErrors, saving, saveError, onSave, revising = false, onCancel }, ref) {
   const decisionRef = useRef<HTMLDivElement>(null);
   const errorTypeRef = useRef<GetRef<typeof Select>>(null);
   const saveErrorRef = useRef<HTMLDivElement>(null);
@@ -40,7 +43,7 @@ export const JudgmentForm = forwardRef<JudgmentFormHandle, Props>(function Judgm
   }));
 
   return (
-    <form className="form-stack" noValidate onSubmit={event => { event.preventDefault(); onSave(); }} aria-label="약사 판정 입력">
+    <form className="form-stack" noValidate onSubmit={event => { event.preventDefault(); onSave(); }} aria-label={revising ? '약사 판정 변경' : '약사 판정 입력'}>
       <fieldset className="field" aria-describedby={decisionError ? 'decision-error' : 'decision-help'}>
         <legend>판정 선택 <span className="required">(필수)</span></legend>
         <div ref={decisionRef}>
@@ -101,15 +104,20 @@ export const JudgmentForm = forwardRef<JudgmentFormHandle, Props>(function Judgm
 
       <div className="save-row">
         <Button type="primary" htmlType="submit" size="large" loading={saving} aria-disabled={saving}>
-          {saving ? '저장 중…' : '판정 저장'}
+          {saving ? '저장 중…' : revising ? '판정 변경 저장' : '판정 저장'}
         </Button>
+        {revising && onCancel && <Button size="large" onClick={onCancel} disabled={saving}>변경 취소</Button>}
       </div>
       <div ref={saveErrorRef} tabIndex={-1} role="alert" className="save-error-region">
         {saveError && (
           <div className="save-error">
             <strong>판정을 저장하지 못했습니다</strong>
             <span>{saveError}</span>
-            <span className="muted small">입력한 내용은 그대로 있습니다. 이 약포지는 미확인 상태로 남아 있습니다. 판정 저장을 다시 누르세요.</span>
+            <span className="muted small">
+              {revising
+                ? '입력한 내용은 그대로 있습니다. 저장된 판정은 바뀌지 않았습니다. 판정 변경 저장을 다시 누르세요.'
+                : '입력한 내용은 그대로 있습니다. 이 약포지는 미확인 상태로 남아 있습니다. 판정 저장을 다시 누르세요.'}
+            </span>
           </div>
         )}
       </div>

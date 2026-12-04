@@ -99,6 +99,7 @@ function toInspection(seed: Seed, date: string): Inspection {
     // 마스킹이 정상이 아니면 서버는 URL을 주지 않아야 한다(계획 §3-3-5). 목 데이터도 같은 계약을 따른다.
     image: { url: masking === 'ok' ? demoImage(drawn, `${device.name} ${sequenceNo}`) : null, maskingStatus: masking },
     judgment: seed.judgment ?? null,
+    judgmentHistory: [],
     version: seed.judgment ? 2 : 1,
   };
 }

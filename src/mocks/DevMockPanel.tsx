@@ -1,6 +1,7 @@
 import { Button, Checkbox, InputNumber } from 'antd';
+import { useMatch } from 'react-router-dom';
 import { setDevOptions } from './mockStore';
-import { captureOnDevice, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, useMockServer } from './mockRealtime';
+import { captureOnDevice, judgeAsOtherPharmacist, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, useMockServer } from './mockRealtime';
 import { useInspectionStore } from '../features/inspections/useInspectionStore';
 import { useAlerts } from '../features/alerts/alertStore';
 import { componentLabels, componentStatusLabels, sessionStatusLabels } from '../features/inspections/constants';
@@ -16,6 +17,7 @@ export function DevMockPanel() {
   const server = useMockServer();
   const { soundPlays } = useAlerts();
   const d2 = server.devices['device-2'];
+  const openedId = useMatch('/inspections/:id')?.params.id;
   return (
     <details className="dev-panel">
       <summary>개발용 시연 설정</summary>
@@ -33,6 +35,15 @@ export function DevMockPanel() {
         </label>
         <Checkbox checked={dev.failHistory} onChange={event => setDevOptions({ failHistory: event.target.checked })}>이력 조회를 서버 오류로 실패시키기</Checkbox>
         <p className="muted" data-testid="save-request-count">서버에 도달한 저장 요청 {saveRequestCount}회</p>
+
+        <h3 className="dev-subtitle">판정 충돌·권한(가상)</h3>
+        <Checkbox checked={dev.raceNextSave} onChange={event => setDevOptions({ raceNextSave: event.target.checked })}>다음 저장 직전에 박약사가 먼저 판정(동시 저장)</Checkbox>
+        <Checkbox checked={dev.loseNextSaveResponse} onChange={event => setDevOptions({ loseNextSaveResponse: event.target.checked })}>다음 저장은 서버에 반영하고 응답만 끊기(네트워크 오류)</Checkbox>
+        <Checkbox checked={dev.forbidRejudge} onChange={event => setDevOptions({ forbidRejudge: event.target.checked })}>재판정을 권한 없음(403)으로 거부</Checkbox>
+        <div className="dev-row wrap">
+          <Button size="small" disabled={!openedId} onClick={() => openedId && judgeAsOtherPharmacist(openedId)}>열린 약포지를 박약사가 판정(실시간)</Button>
+          {!openedId && <span className="muted small">약포지 판정 화면에서 사용할 수 있습니다.</span>}
+        </div>
 
         <h3 className="dev-subtitle">실시간 이벤트(가상)</h3>
         <label className="dev-row">

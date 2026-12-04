@@ -16,6 +16,15 @@ export interface InspectionCreatedEvent extends EventBase {
   inspection: Inspection;
 }
 
+/**
+ * 다른 약사(또는 다른 탭)가 판정을 저장·변경함(계획 §5-3 inspection.judged). 저장 후의 검수 건 전체를 보낸다.
+ * 받는 쪽은 version이 더 큰 경우에만 반영한다.
+ */
+export interface InspectionJudgedEvent extends EventBase {
+  type: 'inspection.judged';
+  inspection: Inspection;
+}
+
 /** 장비 구성 요소 상태. 바뀐 구성 요소만 보낸다. */
 export interface DeviceStatusEvent extends EventBase {
   type: 'device.status';
@@ -37,11 +46,12 @@ export interface MaskingStatusEvent extends EventBase {
   status: MaskingStatus;
 }
 
-export type RealtimeEvent = InspectionCreatedEvent | DeviceStatusEvent | SessionStatusEvent | MaskingStatusEvent;
+export type RealtimeEvent = InspectionCreatedEvent | InspectionJudgedEvent | DeviceStatusEvent | SessionStatusEvent | MaskingStatusEvent;
 
 /** 이벤트 본문(seq·occurredAt은 보내는 쪽이 붙인다). */
 export type RealtimeEventBody =
   | Omit<InspectionCreatedEvent, keyof EventBase>
+  | Omit<InspectionJudgedEvent, keyof EventBase>
   | Omit<DeviceStatusEvent, keyof EventBase>
   | Omit<SessionStatusEvent, keyof EventBase>
   | Omit<MaskingStatusEvent, keyof EventBase>;
