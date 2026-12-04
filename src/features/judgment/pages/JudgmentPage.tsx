@@ -24,8 +24,11 @@ export function JudgmentPage() {
 
 function JudgmentScreen({ id }: { id: string }) {
   usePageTitle('약포지 판정');
-  const { inspections, devices } = useInspectionStore();
-  const item = inspections.find(row => row.id === id);
+  const { inspections, archive, devices } = useInspectionStore();
+  // 검수 이력에서 지난 기록을 열 수도 있다. 지난 기록은 모두 판정이 끝난 읽기 전용 데이터다.
+  const pastRecord = !inspections.some(row => row.id === id);
+  const source = pastRecord ? archive : inspections;
+  const item = source.find(row => row.id === id);
   const device = item ? findDevice(devices, item.deviceId) : undefined;
   const { target, entryState } = useReturnTarget();
   const navigate = useNavigate();
@@ -73,9 +76,11 @@ function JudgmentScreen({ id }: { id: string }) {
     );
   }
 
-  const timeline = selectDeviceTimeline(inspections, item.deviceId);
+  // 직전·직후는 같은 장비·같은 날짜 안에서만 찾는다(지난 기록이 다른 날로 넘어가지 않도록).
+  const day = item.capturedAt.slice(0, 10);
+  const timeline = selectDeviceTimeline(source, item.deviceId).filter(row => row.capturedAt.slice(0, 10) === day);
   const index = timeline.findIndex(row => row.id === item.id);
-  const blocked = isMaskingBlocked(item, device);
+  const blocked = isMaskingBlocked(item, device, pastRecord);
 
   function updateValues(patch: Partial<FormValues>) {
     setValues(current => ({ ...current, ...patch }));
@@ -134,12 +139,13 @@ function JudgmentScreen({ id }: { id: string }) {
               <h2 id="image-title">약포지 이미지</h2>
               <span className="muted">{item.sequenceNo} · {formatTime(item.capturedAt)}</span>
             </div>
-            <ImageViewer item={item} device={device} />
+            <ImageViewer item={item} device={device} pastRecord={pastRecord} />
           </section>
           <NeighborCaptures
             previous={timeline[index - 1]}
             next={timeline[index + 1]}
             device={device}
+            pastRecord={pastRecord}
             entryState={entryState}
             onNavigate={(event, to) => guardNavigation(event, to, entryState)}
           />
