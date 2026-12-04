@@ -3,13 +3,19 @@ import { navigation, upcomingNavigation } from '../../constants/navigation';
 import { DemoNotice } from '../ui/DemoNotice';
 import { ConnectionBanner } from '../ui/ConnectionBanner';
 import { FlashNotice } from '../ui/FlashNotice';
+import { useRealtimeSync } from '../../app/useRealtimeSync';
+import { setAlertSound, useAlerts } from '../../features/alerts/alertStore';
+import { AlertPopup } from '../../features/alerts/components/AlertPopup';
+import { DeviceStatusBanners } from '../../features/alerts/components/DeviceStatusBanners';
+import { summarizeDevices } from '../../features/inspections/deviceStatus';
 import { useDevices, useUnconfirmedCount } from '../../features/inspections/useInspectionStore';
 import { DevMockPanel } from '../../mocks/DevMockPanel';
 
 export function AppLayout() {
+  useRealtimeSync();
   const unconfirmed = useUnconfirmedCount();
-  const devices = useDevices();
-  const onlineDevices = devices.filter(device => device.connection === 'online').length;
+  const summary = summarizeDevices(useDevices());
+  const { soundOn } = useAlerts();
 
   return (
     <div className="app-shell">
@@ -22,7 +28,17 @@ export function AppLayout() {
           </div>
           <div className="topbar-right">
             <span className="pharmacy">메디약국</span>
-            <span className={`device-summary ${onlineDevices < devices.length ? 'warn' : ''}`}>장비 {onlineDevices}/{devices.length} 연결</span>
+            <span className={`device-summary ${summary.tone}`} data-testid="topbar-devices">{summary.text}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={soundOn}
+              aria-label="알림음"
+              className={`sound-toggle ${soundOn ? '' : 'off'}`}
+              onClick={() => setAlertSound(!soundOn)}
+            >
+              알림음 {soundOn ? '켜짐' : '꺼짐'}
+            </button>
             <span className="unconfirmed-badge" aria-label={`미확인 ${unconfirmed}건`} data-testid="topbar-unconfirmed">
               미확인 <b>{unconfirmed}</b>건
             </span>
@@ -37,8 +53,10 @@ export function AppLayout() {
         </nav>
       </header>
       <ConnectionBanner />
+      <AlertPopup />
       <main id="main-content" className="main-content" tabIndex={-1}>
         <DemoNotice />
+        <DeviceStatusBanners />
         <FlashNotice />
         <Outlet />
         {import.meta.env.DEV && <DevMockPanel />}

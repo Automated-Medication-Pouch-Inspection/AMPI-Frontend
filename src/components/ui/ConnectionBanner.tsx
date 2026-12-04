@@ -5,7 +5,7 @@ import { formatShortTime } from '../../utils/formatDate';
 export function ConnectionBanner() {
   const { online, offlineSince } = useOnlineStatus();
   return (
-    <div role="status" aria-live="assertive" className="connection-region">
+    <div aria-live="assertive" className="connection-region">
       {!online && (
         <div className="connection-banner">
           <strong>이 브라우저의 네트워크 연결이 끊겼습니다</strong>

@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { formatTime } from '../../../utils/formatDate';
 import { AiResultTag } from '../../inspections/components/AiResultTag';
 import type { Inspection } from '../../inspections/types';
@@ -12,10 +13,20 @@ function reason(item: Inspection) {
 
 // 확인이 필요한 약포지(전체 장비). 약사 판정 전까지 목록에 남는다(V1-305).
 export function UnconfirmedList({ items }: { items: Inspection[] }) {
+  const location = useLocation();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // 합산 알림의 "미확인 목록 보기"로 들어오면 목록 제목으로 포커스를 옮긴다(팀 결정 17 임시값).
+  const focusList = (location.state as { focus?: string } | null)?.focus === 'unconfirmed';
+  useEffect(() => {
+    if (!focusList) return;
+    headingRef.current?.scrollIntoView({ block: 'start' });
+    headingRef.current?.focus();
+  }, [focusList, location.key]);
+
   return (
     <section className="panel" aria-labelledby="unconfirmed-title">
       <div className="panel-heading">
-        <h2 id="unconfirmed-title">확인이 필요한 약포지 · <span data-testid="list-unconfirmed">{items.length}</span>건</h2>
+        <h2 id="unconfirmed-title" ref={headingRef} tabIndex={-1}>확인이 필요한 약포지 · <span data-testid="list-unconfirmed">{items.length}</span>건</h2>
         <span className="muted">전체 장비</span>
       </div>
       {items.length ? (

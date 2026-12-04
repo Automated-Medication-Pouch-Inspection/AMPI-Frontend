@@ -3,10 +3,31 @@ import type { AiResult, Detection, Device, ErrorType, Inspection, Judgment, Mask
 // 모든 값은 개발용 가상 데이터입니다. 실제 약품·처방·환자 정보가 아닙니다.
 // 이미지도 실제 촬영본이 아니라 코드로 그린 시연용 그림입니다.
 
+const allOk = { camera: 'ok', edge: 'ok', server: 'ok' } as const;
+
 export const demoDevices: Device[] = [
-  { id: 'device-1', name: '1호기', mode: '일반 조제', pattern: '3 → 2 → 3', sessionNo: '#0028', connection: 'online', maskingStatus: 'ok', offlineSince: null },
-  { id: 'device-2', name: '2호기', mode: '장포 조제', pattern: '2 → 2 → 2', sessionNo: '#0019', connection: 'online', maskingStatus: 'ok', offlineSince: null },
+  {
+    id: 'device-1', name: '1호기', mode: '일반 조제', pattern: '3 → 2 → 3', sessionNo: '#0028', connection: 'online', maskingStatus: 'ok', offlineSince: null,
+    components: { ...allOk }, session: { status: 'inspecting', sessionNo: '#0028', since: '2026-11-25T13:05:00+09:00' },
+  },
+  {
+    id: 'device-2', name: '2호기', mode: '장포 조제', pattern: '2 → 2 → 2', sessionNo: '#0019', connection: 'online', maskingStatus: 'ok', offlineSince: null,
+    components: { ...allOk }, session: { status: 'inspecting', sessionNo: '#0019', since: '2026-11-25T13:40:00+09:00' },
+  },
 ];
+
+/** 시연 시계. 가상 데이터의 마지막 촬영(14:32:12) 직후에서 시작해 실제 시간만큼 흐른다. */
+const DEMO_CLOCK_START = Date.parse('2026-11-25T14:32:20+09:00');
+const clockLoadedAt = Date.now();
+export function demoNow() {
+  return new Date(DEMO_CLOCK_START + (Date.now() - clockLoadedAt));
+}
+
+/** ISO 문자열(한국 시간 +09:00)로 바꾼다. 가상 데이터의 시각 형식과 맞춘다. */
+export function toKstIso(date: Date) {
+  const kst = new Date(date.getTime() + 9 * 3600_000).toISOString().slice(0, 19);
+  return `${kst}+09:00`;
+}
 
 function tabletPositions(count: number): Detection[] {
   const size = 0.16;
@@ -80,6 +101,12 @@ function toInspection(seed: Seed, date: string): Inspection {
     judgment: seed.judgment ?? null,
     version: seed.judgment ? 2 : 1,
   };
+}
+
+/** 실시간 이벤트(inspection.created)로 들어오는 새 촬영. 가상 이벤트 소스가 쓴다. */
+export function buildCapture(input: { id: string; deviceId: 'device-1' | 'device-2'; seq: number; capturedAt: string; expected: number; detected: number | null; ai: AiResult; masking: MaskingStatus }): Inspection {
+  const [date, rest] = input.capturedAt.split('T');
+  return toInspection({ id: input.id, device: input.deviceId, seq: input.seq, time: rest.slice(0, 8), expected: input.expected, detected: input.detected, ai: input.ai, masking: input.masking }, date);
 }
 
 /** 오늘(기준일) 실시간 검수 데이터. S-03·S-04가 함께 쓴다. */

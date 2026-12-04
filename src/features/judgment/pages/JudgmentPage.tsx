@@ -1,6 +1,7 @@
 import { Modal, Result } from 'antd';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { setLeaveGuard } from '../../../components/ui/leaveGuard';
 import { showNotice } from '../../../components/ui/noticeStore';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
@@ -51,18 +52,30 @@ function JudgmentScreen({ id }: { id: string }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  /** 앱 안 링크 이동 전 확인. 새 탭 열기(Cmd/Ctrl·가운데 클릭)는 막지 않는다. */
-  function guardNavigation(event: MouseEvent<HTMLAnchorElement>, to: string, state?: unknown) {
-    if (!dirty && !savingRef.current) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-    event.preventDefault();
+  function confirmLeave(proceed: () => void) {
     modal.confirm({
       title: savingRef.current ? '판정을 저장하는 중입니다' : '저장하지 않은 판정이 있습니다',
       content: '이동하면 입력한 내용이 사라지고 이 약포지는 미확인으로 남습니다.',
       okText: '저장하지 않고 이동',
       cancelText: '계속 입력',
-      onOk: () => navigate(to, { state }),
+      onOk: proceed,
     });
+  }
+
+  // 이상 알림처럼 화면 밖에서 이동을 요청할 때도 같은 확인을 거친다.
+  const confirmLeaveRef = useRef(confirmLeave);
+  confirmLeaveRef.current = confirmLeave;
+  useEffect(() => {
+    if (!dirty && !saving) return;
+    return setLeaveGuard(proceed => confirmLeaveRef.current(proceed));
+  }, [dirty, saving]);
+
+  /** 앱 안 링크 이동 전 확인. 새 탭 열기(Cmd/Ctrl·가운데 클릭)는 막지 않는다. */
+  function guardNavigation(event: MouseEvent<HTMLAnchorElement>, to: string, state?: unknown) {
+    if (!dirty && !savingRef.current) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    confirmLeave(() => navigate(to, { state }));
   }
 
   if (!item) {

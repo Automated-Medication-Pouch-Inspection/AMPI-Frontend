@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, pick, setDevCheckbox, test, waitLoaded } from './fixtures';
+import { expect, openDevPanel, pick, setDevCheckbox, test, waitLoaded } from './fixtures';
 
 // axe-core 자동 접근성 검사(WCAG 2.2 AA + best-practice).
 // 아래 알려진 항목만 통과시킨다. 새로 생긴 위반은 실패로 본다.
@@ -71,6 +71,44 @@ test.describe('접근성(axe)', () => {
     await page.locator('a.table-link').first().click();
     await page.waitForURL(/\/inspections\//);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  // 3단계: 장비·장애 상태와 이상 알림
+  test('실시간 검수 기본', async ({ page }) => {
+    await page.goto('/live');
+    await expect(page.getByTestId('device-card-device-1')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('장비 중단·복구 안내와 구성 요소 상태', async ({ page }) => {
+    await page.goto('/live');
+    await openDevPanel(page);
+    await page.getByLabel('1호기 카메라', { exact: true }).selectOption({ label: '주의' });
+    await page.getByLabel('2호기 서버 통신', { exact: true }).selectOption({ label: '끊김' });
+    await page.getByLabel('1호기 Edge PC', { exact: true }).selectOption({ label: '끊김' });
+    await expect(page.getByTestId('device-outage-device-1')).toBeVisible();
+    await page.getByLabel('1호기 Edge PC', { exact: true }).selectOption({ label: '정상' });
+    await expect(page.getByTestId('device-recovered-device-1')).toBeVisible();
+    await page.getByTestId('device-card-device-2').click();
+    await expect(page.getByTestId('capture-status')).toContainText('검수 중단');
+    await expectNoNewViolations(page);
+  });
+
+  test('이상 알림 한 건(썸네일)', async ({ page }) => {
+    await page.goto('/live');
+    await openDevPanel(page);
+    await page.getByRole('button', { name: '1호기 촬영: 이상 가능성' }).click();
+    await expect(page.getByTestId('alert-popup')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('이상 알림 여러 건·알림음 꺼짐', async ({ page }) => {
+    await page.goto('/live');
+    await page.getByRole('switch', { name: '알림음' }).click();
+    await openDevPanel(page);
+    await page.getByRole('button', { name: '이상 3건 연속 촬영' }).click();
+    await expect(page.getByTestId('alert-popup')).toContainText('3건');
     await expectNoNewViolations(page);
   });
 });
