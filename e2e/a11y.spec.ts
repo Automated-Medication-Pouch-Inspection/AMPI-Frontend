@@ -9,7 +9,6 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
 /** 규칙 → 허용 대상(선택자·HTML 일부). 이유를 함께 적는다. */
 const KNOWN: Record<string, { match: string; reason: string }[]> = {
   'color-contrast': [
-    { match: 'ant-tag', reason: 'AI 결과·판정 태그 대비 부족(1단계부터). 디자인 토큰 정할 때 수정' },
     { match: 'ant-select-disabled', reason: '비활성 컨트롤은 WCAG 대비 기준 예외' },
     { match: 'ant-select-selection-item', reason: '드롭다운이 열린 동안 antd가 선택값을 흐리게 그림' },
   ],

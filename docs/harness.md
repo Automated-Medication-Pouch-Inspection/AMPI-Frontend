@@ -43,7 +43,6 @@ npx playwright install chromium
 
 | 규칙 | 대상 | 이유 |
 |---|---|---|
-| color-contrast | `.ant-tag` | AI 결과·판정 태그 대비 부족(1단계부터). 디자인 토큰을 정할 때 고친다 |
 | color-contrast | 비활성 Select | 비활성 컨트롤은 WCAG 대비 기준 예외 |
 | color-contrast | 열린 Select의 선택값 | antd가 드롭다운이 열린 동안 흐리게 그림 |
 | aria-allowed-attr, region | antd 드롭다운 | 라이브러리 내부 마크업 |
