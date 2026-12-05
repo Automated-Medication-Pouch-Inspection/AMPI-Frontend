@@ -6,8 +6,7 @@ import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { checkResetToken, resetPassword } from '../api';
 import { PASSWORD_RULE_TEXT, validateNewPassword, type AuthField as FieldName, type AuthFieldError } from '../authRules';
-import { AuthField } from '../components/AuthField';
-import { PasswordInput } from '../components/PasswordInput';
+import { NewPasswordFields } from '../../../components/form/NewPasswordFields';
 import { loadSession } from '../sessionStore';
 import type { LoginState } from '../useSignOut';
 
@@ -86,36 +85,18 @@ export function PasswordResetPage() {
       </div>
       <form className="form-stack" noValidate onSubmit={event => void handleSubmit(event)} aria-label="새 비밀번호 설정">
         {/* 비밀번호 관리자가 어느 계정의 비밀번호인지 알 수 있게 하는 숨은 칸은 서버가 이메일을 주면 추가한다. */}
-        <AuthField id="new-password" label="새 비밀번호" error={errorFor('password')} help={PASSWORD_RULE_TEXT}>
-          {describedBy => (
-            <PasswordInput
-              id="new-password"
-              ref={passwordRef}
-              name="new-password"
-              autoComplete="new-password"
-              value={password}
-              invalid={Boolean(errorFor('password'))}
-              describedBy={describedBy}
-              readOnly={pending}
-              onChange={event => { setPassword(event.target.value); setErrors(current => current.filter(error => error.field !== 'password')); }}
-            />
-          )}
-        </AuthField>
-        <AuthField id="new-password-confirm" label="새 비밀번호 확인" error={errorFor('passwordConfirm')}>
-          {describedBy => (
-            <PasswordInput
-              id="new-password-confirm"
-              ref={confirmRef}
-              name="new-password-confirm"
-              autoComplete="new-password"
-              value={confirm}
-              invalid={Boolean(errorFor('passwordConfirm'))}
-              describedBy={describedBy}
-              readOnly={pending}
-              onChange={event => { setConfirm(event.target.value); setErrors(current => current.filter(error => error.field !== 'passwordConfirm')); }}
-            />
-          )}
-        </AuthField>
+        <NewPasswordFields
+          password={password}
+          confirm={confirm}
+          passwordError={errorFor('password')}
+          confirmError={errorFor('passwordConfirm')}
+          ruleText={PASSWORD_RULE_TEXT}
+          pending={pending}
+          passwordRef={passwordRef}
+          confirmRef={confirmRef}
+          onPasswordChange={value => { setPassword(value); setErrors(current => current.filter(error => error.field !== 'password')); }}
+          onConfirmChange={value => { setConfirm(value); setErrors(current => current.filter(error => error.field !== 'passwordConfirm')); }}
+        />
         <Button type="primary" htmlType="submit" size="large" block loading={pending} aria-disabled={pending}>
           {pending ? '바꾸는 중…' : '비밀번호 바꾸기'}
         </Button>

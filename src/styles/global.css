@@ -287,3 +287,21 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .ant-tag.status-tag.neutral { color: var(--neutral); background: var(--neutral-bg); border-color: var(--neutral-border); }
 .ant-result .ant-result-subtitle { color: var(--muted); }
 .result-title { margin: 0; font-size: 24px; font-weight: 600; color: var(--text); }
+
+/* 4-3단계 계정 관리(S-09) */
+.notice-inline.ok { margin: 0; background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); }
+.accounts-feedback { display: grid; gap: 8px; }
+.accounts-feedback:has(.notice-inline, .save-error) { margin-bottom: 14px; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.status-cell { display: grid; justify-items: start; gap: 4px; }
+.status-cell .ant-tag { margin: 0; }
+.self-mark { color: var(--muted); }
+.account-email { overflow-wrap: anywhere; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.invite-pharmacy { color: var(--text); overflow-wrap: anywhere; }
+/* antd 기본 위험 빨강(#ff4d4f)은 흰 배경 대비가 모자라 --danger 토큰으로 바꾼다(WCAG 1.4.3). */
+.row-actions .ant-btn-dangerous.ant-btn-default { color: var(--danger); border-color: var(--danger-border); }
+.row-actions .ant-btn-dangerous.ant-btn-default:not(:disabled):hover { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
+.ant-modal-confirm .ant-btn-dangerous.ant-btn-primary { background: var(--danger); }
+.ant-modal-confirm .ant-btn-dangerous.ant-btn-primary:not(:disabled):hover { background: var(--danger); filter: brightness(.9); }
+.ant-modal-confirm-content { overflow-wrap: anywhere; } /* 확인 창 문구의 긴 이메일 */

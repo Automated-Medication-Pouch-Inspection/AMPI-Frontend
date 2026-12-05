@@ -2,6 +2,8 @@ import { Button, Checkbox, InputNumber } from 'antd';
 import { useMatch } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
 import { setDevOptions } from './mockStore';
+import { MockMailLink } from './DevAuthPanel';
+import { expireMockInvites } from './mockAccounts';
 import { expireMockSession, getMockAuthSnapshot, setAuthDevOptions, subscribeMockAuth } from './mockAuth';
 import { getIdleConfig, setIdleConfig, subscribeIdleConfig } from '../features/auth/idleConfig';
 import { captureOnDevice, judgeAsOtherPharmacist, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, useMockServer } from './mockRealtime';
@@ -63,6 +65,16 @@ export function DevMockPanel() {
           경고 표시(초)
           <InputNumber min={1} max={600} value={Math.round(idle.warningMs / 1000)} onChange={value => setIdleConfig({ ...idle, warningMs: (value ?? 60) * 1000 })} aria-label="자동 로그아웃 경고 시간(초)" />
         </label>
+
+        <h3 className="dev-subtitle">계정 관리(가상)</h3>
+        <Checkbox checked={auth.dev.failAccounts} onChange={event => setAuthDevOptions({ failAccounts: event.target.checked })}>계정 요청을 서버 오류로 실패시키기</Checkbox>
+        <div className="dev-row wrap">
+          <Button size="small" onClick={expireMockInvites}>대기 중인 초대 링크 모두 만료</Button>
+        </div>
+        <div className="dev-mail" data-testid="dev-mail">
+          <strong>가상 메일함</strong>
+          {auth.lastMail ? <MockMailLink mail={auth.lastMail} /> : <span className="muted small">보낸 메일이 없습니다.</span>}
+        </div>
 
         <h3 className="dev-subtitle">실시간 이벤트(가상)</h3>
         <label className="dev-row">

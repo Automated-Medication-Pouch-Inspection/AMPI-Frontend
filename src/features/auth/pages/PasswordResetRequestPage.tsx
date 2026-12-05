@@ -6,7 +6,7 @@ import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { requestPasswordReset } from '../api';
 import { validateEmail } from '../authRules';
-import { AuthField } from '../components/AuthField';
+import { FormField } from '../../../components/form/FormField';
 
 // S-01R 비밀번호 재설정 요청(V1-102). 계정이 있든 없든 같은 안내를 보여 준다(계정 존재 여부를 드러내지 않음).
 export function PasswordResetRequestPage() {
@@ -61,7 +61,7 @@ export function PasswordResetRequestPage() {
         <>
           <p className="muted">계정 이메일을 입력하면 비밀번호를 새로 정하는 링크를 보내 드립니다.</p>
           <form className="form-stack" noValidate onSubmit={event => void handleSubmit(event)} aria-label="비밀번호 재설정 메일 요청">
-            <AuthField id="reset-email" label="이메일" error={error ?? undefined}>
+            <FormField id="reset-email" label="이메일" error={error ?? undefined}>
               {describedBy => (
                 <Input
                   id="reset-email"
@@ -81,7 +81,7 @@ export function PasswordResetRequestPage() {
                   onChange={event => { setEmail(event.target.value); setError(null); }}
                 />
               )}
-            </AuthField>
+            </FormField>
             <Button type="primary" htmlType="submit" size="large" block loading={pending} aria-disabled={pending}>
               {pending ? '보내는 중…' : '재설정 메일 받기'}
             </Button>

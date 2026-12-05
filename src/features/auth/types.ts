@@ -34,4 +34,4 @@ export interface Credentials {
 }
 
 /** 로그인 화면으로 보낸 이유. 로그인 화면 안내 문구를 고른다. */
-export type SignOutReason = 'logged-out' | 'idle' | 'expired' | 'password-changed';
+export type SignOutReason = 'logged-out' | 'idle' | 'expired' | 'password-changed' | 'invite-accepted';

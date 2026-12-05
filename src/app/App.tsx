@@ -9,6 +9,8 @@ import { PharmacySelectPage } from '../features/auth/pages/PharmacySelectPage';
 import { LiveMonitoringPage } from '../features/live/pages/LiveMonitoringPage';
 import { JudgmentPage } from '../features/judgment/pages/JudgmentPage';
 import { HistoryPage } from '../features/history/pages/HistoryPage';
+import { AccountsPage } from '../features/accounts/pages/AccountsPage';
+import { InviteAcceptPage } from '../features/accounts/pages/InviteAcceptPage';
 import { NotFoundPage } from './NotFoundPage';
 
 // 로그인 전 화면(S-01·S-01R) → 로그인 필요(S-02) → 약국 선택 필요(업무 화면) 순서로 감싼다.
@@ -19,6 +21,7 @@ export function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="password-reset" element={<PasswordResetRequestPage />} />
         <Route path="password-reset/new" element={<PasswordResetPage />} />
+        <Route path="invite" element={<InviteAcceptPage />} />
       </Route>
       <Route element={<RequireAuth />}>
         <Route element={<AuthLayout />}>
@@ -30,6 +33,7 @@ export function App() {
             <Route path="live" element={<LiveMonitoringPage />} />
             <Route path="history" element={<HistoryPage />} />
             <Route path="inspections/:id" element={<JudgmentPage />} />
+            <Route path="accounts" element={<AccountsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Route>

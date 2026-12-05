@@ -32,6 +32,16 @@ export function loadSession(force = false) {
 }
 
 export function setSession(session: Session) { set({ status: 'authenticated', session, expired: false }); }
+
+/**
+ * 화면을 그대로 둔 채 서버에 세션을 다시 묻는다(예: 계정 관리에서 내 역할을 바꾼 뒤).
+ * 로딩 화면을 띄우지 않는다. 세션이 끝났으면 만료 창을 띄운다.
+ */
+export async function refreshSession() {
+  const session = await fetchSession();
+  if (session) setSession(session);
+  else markExpired();
+}
 /**
  * 로그아웃 상태로 바꾼다. 로그인 화면으로 보내는 일은 RequireAuth가 이 값을 보고 한다
  * (세션 저장소 갱신이 라우터 이동보다 먼저 그려지므로, 이동 state를 여기서 함께 넘긴다).

@@ -237,6 +237,89 @@ test.describe('접근성(axe)', () => {
     await expectNoNewViolations(page);
   });
 
+  // 4-3단계: 계정 관리(S-09)
+  async function openAccounts(page: Page) {
+    await page.goto('/live');
+    await page.getByTestId('user-menu').click();
+    await page.getByRole('menuitem', { name: '계정 관리' }).click();
+    await expect(page.locator('.accounts-table')).toBeVisible();
+  }
+
+  test('계정 목록', async ({ page }) => {
+    await openAccounts(page);
+    await expectNoNewViolations(page);
+  });
+
+  test('계정 초대 창(입력 오류)', async ({ page }) => {
+    await openAccounts(page);
+    await page.getByRole('button', { name: '계정 초대' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '초대 보내기' }).click();
+    await expect(page.locator('#invite-email-error')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('비활성화 확인 창', async ({ page }) => {
+    await openAccounts(page);
+    await page.getByRole('button', { name: '최약사 비활성화' }).click();
+    await expect(page.getByRole('dialog')).toContainText('계정을 비활성화할까요?');
+    await expectNoNewViolations(page);
+  });
+
+  test('계정 요청 거부 안내(마지막 관리약사)·결과 안내', async ({ page }) => {
+    await openAccounts(page);
+    await page.getByRole('button', { name: '김약사 약사로 변경' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '약사로 바꾸기' }).click();
+    await expect(page.getByTestId('accounts-error')).toBeVisible();
+    await expectNoNewViolations(page);
+    await page.getByRole('button', { name: '이약사 다시 활성화' }).click();
+    await expect(page.getByTestId('accounts-message')).toContainText('다시 활성화했습니다');
+    await expectNoNewViolations(page);
+  });
+
+  test('계정 목록 불러오기 실패', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '계정 요청을 서버 오류로 실패시키기', true);
+    await page.getByTestId('user-menu').click();
+    await page.getByRole('menuitem', { name: '계정 관리' }).click();
+    await expect(page.getByText('계정 목록을 불러오지 못했습니다')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('초대 수락(입력 오류)', async ({ page }) => {
+    await openAccounts(page);
+    await page.getByRole('button', { name: '계정 초대' }).click();
+    await page.getByRole('dialog').getByLabel('이메일').fill('jung@medilux.test');
+    await page.getByRole('dialog').getByRole('button', { name: '초대 보내기' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await openDevPanel(page);
+    await page.getByTestId('dev-mail').getByRole('link', { name: '초대 링크 열기' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('초대 수락');
+    await page.getByRole('button', { name: '계정 만들기' }).click();
+    await expect(page.locator('#invite-name-error')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('만료된 초대 링크', async ({ page }) => {
+    await page.goto('/invite?token=bad-token');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('초대 링크가 만료됐거나 이미 사용됐습니다');
+    await expectNoNewViolations(page);
+  });
+
+  test.describe('약사', () => {
+    test.use({ signedIn: false });
+
+    test('계정 관리 권한 없음(403)', async ({ page }) => {
+      await page.goto('/login');
+      await page.getByLabel('이메일').fill('choi@medilux.test');
+      await page.getByLabel('비밀번호', { exact: true }).fill('medilux123');
+      await page.getByRole('button', { name: '로그인', exact: true }).click();
+      await expect(page).toHaveURL(/\/live$/);
+      await page.evaluate(() => { history.pushState({}, '', '/accounts'); dispatchEvent(new PopStateEvent('popstate')); });
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('관리약사만 계정을 관리할 수 있습니다');
+      await expectNoNewViolations(page);
+    });
+  });
+
   test('로그인 만료 창', async ({ page }) => {
     await page.goto('/history');
     await waitLoaded(page);
