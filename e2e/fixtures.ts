@@ -1,0 +1,88 @@
+import { expect, test as base, type Page } from '@playwright/test';
+
+// 모든 테스트에서 콘솔 오류·페이지 오류가 없는지 확인한다. antd의 React 19 호환 경고는 제외한다.
+const ignoredConsole = ['antd: compatible', 'favicon'];
+
+/**
+ * 4-2단계부터 업무 화면은 로그인이 필요하다. 기본으로 김약사·메디약국 세션을 가상 서버에 미리 넣는다.
+ * 가상 서버는 httpOnly 쿠키 대신 sessionStorage에 사용자 ID·약국 ID만 둔다(src/mocks/mockAuth.ts).
+ * 처음 한 번만 넣으므로, 테스트 안에서 로그아웃·세션 만료 후 새로고침하면 로그아웃 상태가 유지된다.
+ * 로그인 화면을 시험할 때는 test.use({ signedIn: false }).
+ */
+export const SEEDED_SESSION = { userId: 'u-kim', pharmacyId: 'ph-medi' };
+
+export const test = base.extend<{ consoleErrors: string[]; signedIn: boolean; seedSession: void }>({
+  signedIn: [true, { option: true }],
+  seedSession: [async ({ page, signedIn }, use) => {
+    if (signedIn) {
+      await page.addInitScript(session => {
+        try {
+          if (sessionStorage.getItem('medilux-e2e-seeded')) return;
+          sessionStorage.setItem('medilux-e2e-seeded', '1');
+          sessionStorage.setItem('medilux-mock-session', JSON.stringify(session));
+        } catch {
+          // about:blank 등 저장소를 쓸 수 없는 문서
+        }
+      }, SEEDED_SESSION);
+    }
+    await use();
+  }, { auto: true }],
+  consoleErrors: [async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on('console', message => {
+      if (message.type() === 'error' && !ignoredConsole.some(text => message.text().includes(text))) errors.push(message.text());
+    });
+    page.on('pageerror', error => errors.push(String(error)));
+    await use(errors);
+    expect(errors, '콘솔 오류').toEqual([]);
+  }, { auto: true }],
+});
+
+export { expect };
+
+export function query(page: Page) {
+  return Object.fromEntries(new URL(page.url()).searchParams);
+}
+
+export const resultHeading = (page: Page) => page.locator('#history-result-title');
+export const resultRows = (page: Page) => page.locator('.ant-table-tbody tr.ant-table-row');
+export const pagination = (page: Page) => page.getByRole('navigation', { name: '검수 이력 페이지' });
+
+export async function waitLoaded(page: Page) {
+  // 화면 읽기 프로그램용 상태 문구가 "조회 결과 N건"이 되면 로딩이 끝난 것이다.
+  await expect(page.locator('p.sr-only[role="status"]')).toHaveText(/^조회 결과 \d+건$/, { timeout: 8000 });
+  await expect(resultHeading(page)).toContainText('조회 결과');
+}
+
+/** antd Select에서 옵션 고르기. id는 Select 안 input의 id. */
+export async function pick(page: Page, id: string, option: string) {
+  await page.locator('.ant-select').filter({ has: page.locator(`#${id}`) }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: option }).first().click();
+}
+
+export function selectBox(page: Page, id: string) {
+  return page.locator('.ant-select').filter({ has: page.locator(`#${id}`) });
+}
+
+/** 개발용 시연 설정 패널(페이지를 새로 불러오면 초기화된다). */
+export async function openDevPanel(page: Page) {
+  const panel = page.locator('details.dev-panel');
+  if ((await panel.getAttribute('open')) === null) await page.getByText('개발용 시연 설정').click();
+}
+
+export async function setDevCheckbox(page: Page, label: string, on: boolean) {
+  await openDevPanel(page);
+  await page.getByLabel(label).setChecked(on);
+}
+
+export async function setHistoryDelay(page: Page, ms: number) {
+  await openDevPanel(page);
+  const box = page.getByLabel('이력 조회 지연(밀리초)');
+  await box.fill(String(ms));
+  await box.press('Tab');
+}
+
+/** 새로고침 없이 앱 안에서 주소를 바꾼다(개발용 설정을 유지하려고). */
+export async function softNavigate(page: Page, url: string) {
+  await page.evaluate(next => { history.pushState({}, '', next); dispatchEvent(new PopStateEvent('popstate')); }, url);
+}

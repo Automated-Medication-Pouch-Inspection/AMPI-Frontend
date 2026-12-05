@@ -1,6 +1,70 @@
-import { Layout } from 'antd';
-import { NavLink, Outlet } from 'react-router-dom';
-import { navigation } from '../../constants/navigation';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import { navigation, upcomingNavigation } from '../../constants/navigation';
 import { DemoNotice } from '../ui/DemoNotice';
+import { ConnectionBanner } from '../ui/ConnectionBanner';
+import { FlashNotice } from '../ui/FlashNotice';
+import { useRealtimeSync } from '../../app/useRealtimeSync';
+import { setAlertSound, useAlerts } from '../../features/alerts/alertStore';
+import { AlertPopup } from '../../features/alerts/components/AlertPopup';
+import { DeviceStatusBanners } from '../../features/alerts/components/DeviceStatusBanners';
+import { summarizeDevices } from '../../features/inspections/deviceStatus';
+import { useDevices, useUnconfirmedCount } from '../../features/inspections/useInspectionStore';
+import { DevMockPanel } from '../../mocks/DevMockPanel';
+import { UserMenu } from '../../features/auth/components/UserMenu';
+import { useSession } from '../../features/auth/sessionStore';
 
-export function AppLayout() { return <Layout className="app-shell"><a className="skip-link" href="#main-content">본문으로 이동</a><aside className="sidebar"><div className="brand">Medilux</div><p>약품 검수 업무</p><nav aria-label="주 메뉴">{navigation.map(item => <NavLink key={item.path} to={item.path} end>{item.label}</NavLink>)}</nav></aside><Layout><header className="topbar">Medilux 프런트엔드 개발용</header><main id="main-content" className="main-content"><DemoNotice /><Outlet /></main></Layout></Layout>; }
+export function AppLayout() {
+  useRealtimeSync();
+  const unconfirmed = useUnconfirmedCount();
+  const summary = summarizeDevices(useDevices());
+  const { soundOn } = useAlerts();
+  const pharmacy = useSession()?.pharmacy;
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">본문으로 이동</a>
+      <header className="topbar">
+        <div className="topbar-main">
+          <div className="topbar-brand">
+            <strong className="brand" translate="no">MEDILUX</strong>
+            <span className="product-name">약포장 검수</span>
+          </div>
+          <div className="topbar-right">
+            <span className="pharmacy" data-testid="topbar-pharmacy">{pharmacy?.name}</span>
+            {/* 장비 요약을 누르면 장비 상태(S-06)로 간다. */}
+            <Link to="/devices" className={`device-summary ${summary.tone}`} data-testid="topbar-devices">{summary.text}</Link>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={soundOn}
+              aria-label="알림음"
+              className={`sound-toggle ${soundOn ? '' : 'off'}`}
+              onClick={() => setAlertSound(!soundOn)}
+            >
+              알림음 {soundOn ? '켜짐' : '꺼짐'}
+            </button>
+            <span className="unconfirmed-badge" aria-label={`미확인 ${unconfirmed}건`} data-testid="topbar-unconfirmed">
+              미확인 <b>{unconfirmed}</b>건
+            </span>
+            <UserMenu />
+          </div>
+        </div>
+        <nav className="topnav" aria-label="주 메뉴">
+          {navigation.map(item => <NavLink key={item.path} to={item.path}>{item.label}</NavLink>)}
+          {upcomingNavigation.map(label => (
+            <span key={label} className="nav-placeholder" aria-disabled="true" title="이후 단계에서 제공">{label}</span>
+          ))}
+        </nav>
+      </header>
+      <ConnectionBanner />
+      <AlertPopup />
+      <main id="main-content" className="main-content" tabIndex={-1}>
+        <DemoNotice />
+        <DeviceStatusBanners />
+        <FlashNotice />
+        <Outlet />
+        {import.meta.env.DEV && <DevMockPanel />}
+      </main>
+    </div>
+  );
+}

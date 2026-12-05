@@ -1,0 +1,64 @@
+import { useSyncExternalStore } from 'react';
+import { setUnauthorizedHandler } from '../../lib/api/client';
+import { fetchSession } from './api';
+import type { Session, SignOutReason } from './types';
+
+// 로그인 세션(메모리). 새로고침하면 fetchSession으로 서버에 다시 묻는다. 브라우저 저장소에는 아무것도 쓰지 않는다.
+
+export type AuthState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  /** signOut: 이 탭에서 로그아웃한 이유와 돌아갈 주소. 없으면 처음부터 로그인하지 않은 상태. */
+  | { status: 'anonymous'; signOut?: { reason: SignOutReason; from?: string } }
+  /** expired: 화면을 쓰는 중에 서버가 401을 돌려줬다. 다시 로그인하라는 창을 띄운다. */
+  | { status: 'authenticated'; session: Session; expired: boolean };
+
+let state: AuthState = { status: 'loading' };
+let loading: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+function set(next: AuthState) { state = next; listeners.forEach(listener => listener()); }
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const getAuthState = () => state;
+
+/** 앱을 열 때 한 번 서버에 세션을 묻는다. 실패하면 다시 시도할 수 있다. */
+export function loadSession(force = false) {
+  if (loading && !force) return loading;
+  if (force) set({ status: 'loading' });
+  loading = fetchSession()
+    .then(session => set(session ? { status: 'authenticated', session, expired: false } : { status: 'anonymous' }))
+    .catch(() => { loading = null; set({ status: 'error' }); });
+  return loading;
+}
+
+export function setSession(session: Session) { set({ status: 'authenticated', session, expired: false }); }
+
+/**
+ * 화면을 그대로 둔 채 서버에 세션을 다시 묻는다(예: 계정 관리에서 내 역할을 바꾼 뒤).
+ * 로딩 화면을 띄우지 않는다. 세션이 끝났으면 만료 창을 띄운다.
+ */
+export async function refreshSession() {
+  const session = await fetchSession();
+  if (session) setSession(session);
+  else markExpired();
+}
+/**
+ * 로그아웃 상태로 바꾼다. 로그인 화면으로 보내는 일은 RequireAuth가 이 값을 보고 한다
+ * (세션 저장소 갱신이 라우터 이동보다 먼저 그려지므로, 이동 state를 여기서 함께 넘긴다).
+ */
+export function clearSession(signOut?: { reason: SignOutReason; from?: string }) { set({ status: 'anonymous', signOut }); }
+
+/** 401을 받으면 세션 만료 창을 띄운다. 로그인 화면으로 바로 보내지 않아 입력 중인 내용을 볼 수 있게 한다. */
+export function markExpired() {
+  if (state.status === 'authenticated' && !state.expired) set({ ...state, expired: true });
+}
+
+setUnauthorizedHandler(markExpired);
+
+export function useAuth() { return useSyncExternalStore(subscribe, getAuthState, getAuthState); }
+
+/** 보호된 화면(RequirePharmacy 안)에서만 쓴다. 세션이 없으면 null. */
+export function useSession(): Session | null {
+  const auth = useAuth();
+  return auth.status === 'authenticated' ? auth.session : null;
+}
