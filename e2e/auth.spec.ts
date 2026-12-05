@@ -45,6 +45,12 @@ test.describe('로그인(S-01)', () => {
     await expect(page).toHaveURL(/\/history\?period=7d&page=2$/);
   });
 
+  test('회원가입 대신 관리약사 초대를 안내(V1-106)', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByTestId('login-signup-note')).toHaveText('계정이 없나요? 약국의 관리약사에게 초대를 요청하세요. 초대 메일의 링크에서 비밀번호를 정하면 바로 로그인할 수 있습니다.');
+    await expect(page.getByRole('link', { name: /회원가입/ })).toHaveCount(0);
+  });
+
   test('빈 입력·형식 오류는 칸 옆에 표시하고 첫 오류 칸으로 포커스', async ({ page }) => {
     await page.goto('/login');
     await page.getByRole('button', { name: '로그인', exact: true }).click();

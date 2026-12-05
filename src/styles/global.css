@@ -305,3 +305,32 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .ant-modal-confirm .ant-btn-dangerous.ant-btn-primary { background: var(--danger); }
 .ant-modal-confirm .ant-btn-dangerous.ant-btn-primary:not(:disabled):hover { background: var(--danger); filter: brightness(.9); }
 .ant-modal-confirm-content { overflow-wrap: anywhere; } /* 확인 창 문구의 긴 이메일 */
+
+/* 4-4단계 장비 상태(S-06) */
+.device-summary { color: inherit; text-decoration: none; }
+.device-summary:hover { text-decoration: underline; }
+.heading-action { display: grid; justify-items: end; gap: 4px; }
+/* 마스킹 미작동(V1-207 최고 수준 경고): 상태 표시 중 가장 강한 모양(위험 색 채움, 흰 글자). */
+.critical-alert { display: grid; gap: 6px; padding: 14px 18px; border-radius: 10px; background: var(--danger); color: white; }
+.critical-alert strong { font-size: 16px; }
+.critical-alert ul { margin: 0; padding-left: 20px; }
+.panel-alert { margin-bottom: 14px; }
+.device-name-cell, .version-cell { display: grid; gap: 2px; }
+.device-name-cell a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 600; font-size: 15px; } /* 대상 크기 24px(WCAG 2.5.8) */
+.devices-table .row-offline > td { background: var(--danger-bg); }
+.devices-table .ant-table-tbody > tr.row-offline:hover > td { background: var(--danger-bg); }
+.device-detail-title { margin: 0; }
+.availability { margin: 4px 0 0; font-weight: 600; }
+.availability.danger { color: var(--danger); }
+.device-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.panel-title { margin: 0 0 6px; font-size: 18px; }
+.component-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.component-list li { display: grid; grid-template-columns: 96px auto 1fr; align-items: center; gap: 10px; }
+.component-name { font-weight: 600; }
+.info-list { display: grid; grid-template-columns: 110px 1fr; gap: 10px 12px; margin: 12px 0 0; }
+.info-list dt { color: var(--muted); }
+.info-list dd { margin: 0; overflow-wrap: anywhere; }
+.masking-row { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; }
+@media (max-width: 900px) { .device-detail-grid { grid-template-columns: 1fr; } }
+.device-detail-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.auth-signup-note { margin: 0; text-align: center; text-wrap: pretty; word-break: keep-all; }

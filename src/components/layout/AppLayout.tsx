@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { navigation, upcomingNavigation } from '../../constants/navigation';
 import { DemoNotice } from '../ui/DemoNotice';
 import { ConnectionBanner } from '../ui/ConnectionBanner';
@@ -31,7 +31,8 @@ export function AppLayout() {
           </div>
           <div className="topbar-right">
             <span className="pharmacy" data-testid="topbar-pharmacy">{pharmacy?.name}</span>
-            <span className={`device-summary ${summary.tone}`} data-testid="topbar-devices">{summary.text}</span>
+            {/* 장비 요약을 누르면 장비 상태(S-06)로 간다. */}
+            <Link to="/devices" className={`device-summary ${summary.tone}`} data-testid="topbar-devices">{summary.text}</Link>
             <button
               type="button"
               role="switch"

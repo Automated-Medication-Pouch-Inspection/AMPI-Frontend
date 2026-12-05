@@ -159,17 +159,17 @@ test.describe('3단계 이상 알림', () => {
     await page.goto('/live');
     await capture(page, '1호기', '이상 가능성');
     await expect(popup(page)).toBeVisible();
-    // 알림은 포커스를 빼앗지 않는다. 주 메뉴 다음 Tab 순서에 있다.
-    await page.getByRole('link', { name: '검수 이력' }).focus();
+    // 알림은 포커스를 빼앗지 않는다. 주 메뉴 마지막 탭(장비 상태) 다음 Tab 순서에 있다.
+    await page.getByRole('link', { name: '장비 상태' }).focus();
     await page.keyboard.press('Tab');
     await expect(popup(page).getByRole('button', { name: '약포지 확인' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(popup(page)).toHaveCount(0);
-    await expect(page.getByRole('link', { name: '검수 이력' })).toBeFocused(); // 들어오기 전 위치로 복귀
+    await expect(page.getByRole('link', { name: '장비 상태' })).toBeFocused(); // 들어오기 전 위치로 복귀
 
     await capture(page, '1호기', '판독 불가');
     await expect(popup(page)).toBeVisible();
-    await page.getByRole('link', { name: '검수 이력' }).focus();
+    await page.getByRole('link', { name: '장비 상태' }).focus();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/inspections\/LIVE-0002$/);

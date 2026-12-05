@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { setDevOptions } from './mockStore';
 import { MockMailLink } from './DevAuthPanel';
 import { expireMockInvites } from './mockAccounts';
+import { getMockDevicesFail, setMockDevicesFail, subscribeMockDevices } from './mockDevices';
 import { expireMockSession, getMockAuthSnapshot, setAuthDevOptions, subscribeMockAuth } from './mockAuth';
 import { getIdleConfig, setIdleConfig, subscribeIdleConfig } from '../features/auth/idleConfig';
 import { captureOnDevice, judgeAsOtherPharmacist, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, useMockServer } from './mockRealtime';
@@ -25,6 +26,7 @@ export function DevMockPanel() {
   const openedId = useMatch('/inspections/:id')?.params.id;
   const idle = useSyncExternalStore(subscribeIdleConfig, getIdleConfig, getIdleConfig);
   const auth = useSyncExternalStore(subscribeMockAuth, getMockAuthSnapshot, getMockAuthSnapshot);
+  const failDevices = useSyncExternalStore(subscribeMockDevices, getMockDevicesFail, getMockDevicesFail);
   return (
     <details className="dev-panel">
       <summary>개발용 시연 설정</summary>
@@ -75,6 +77,9 @@ export function DevMockPanel() {
           <strong>가상 메일함</strong>
           {auth.lastMail ? <MockMailLink mail={auth.lastMail} /> : <span className="muted small">보낸 메일이 없습니다.</span>}
         </div>
+
+        <h3 className="dev-subtitle">장비 정보(가상)</h3>
+        <Checkbox checked={failDevices} onChange={event => setMockDevicesFail(event.target.checked)}>장비 정보 요청을 서버 오류로 실패시키기</Checkbox>
 
         <h3 className="dev-subtitle">실시간 이벤트(가상)</h3>
         <label className="dev-row">

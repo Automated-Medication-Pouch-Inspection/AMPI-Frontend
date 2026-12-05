@@ -111,6 +111,8 @@ export function LoginPage() {
         </Button>
       </form>
       <p className="auth-links"><Link to="/password-reset">비밀번호를 잊으셨나요?</Link></p>
+      {/* 회원가입은 없다. 계정은 관리약사의 이메일 초대로만 만든다(V1-106). 약국의 첫 관리약사 발급은 회의 안건 37. */}
+      <p className="auth-signup-note muted small" data-testid="login-signup-note">계정이 없나요? 약국의 관리약사에게 초대를 요청하세요. 초대 메일의 링크에서 비밀번호를 정하면 바로 로그인할 수 있습니다.</p>
     </>
   );
 }

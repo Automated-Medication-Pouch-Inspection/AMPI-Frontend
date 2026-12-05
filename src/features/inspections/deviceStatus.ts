@@ -1,9 +1,28 @@
-import { componentLabels, componentStatusLabels } from './constants';
-import type { Device, DeviceComponent } from './types';
+import type { StatusTone } from '../../components/ui/StatusTag';
+import { componentLabels, componentStatusLabels, sessionStatusLabels } from './constants';
+import type { Device, DeviceComponent, SessionStatus } from './types';
 
 export type Tone = 'ok' | 'info' | 'warn' | 'danger';
 
-const componentOrder: DeviceComponent[] = ['camera', 'edge', 'server'];
+export const componentOrder: DeviceComponent[] = ['camera', 'edge', 'server'];
+
+const sessionTones: Record<SessionStatus, StatusTone> = {
+  inspecting: 'ok',
+  'waiting-capture': 'info',
+  'pattern-missing': 'caution',
+  unreadable: 'warn',
+  paused: 'neutral',
+};
+
+/**
+ * 장비 한 대의 검수 상태 표시. 끊김(검수 불가, V1-203) > 연결 대기 > 세션 상태 순서.
+ * S-03 장비 카드와 S-06 장비 상태가 같은 기준을 쓴다.
+ */
+export function deviceStatusTag(device: Device): { tone: StatusTone; label: string } {
+  if (device.connection === 'offline') return { tone: 'danger', label: '검수 중단' };
+  if (device.connection === 'connecting') return { tone: 'neutral', label: '연결 대기' };
+  return { tone: sessionTones[device.session.status], label: sessionStatusLabels[device.session.status] };
+}
 
 /** 장비에서 상태가 정상이 아닌 구성 요소 설명. 예: "서버 통신 끊김" */
 export function abnormalParts(device: Device) {

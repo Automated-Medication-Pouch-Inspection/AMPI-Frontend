@@ -320,6 +320,47 @@ test.describe('접근성(axe)', () => {
     });
   });
 
+  // 4-4단계: 장비 상태(S-06)
+  test('장비 목록', async ({ page }) => {
+    await page.goto('/devices');
+    await expect(page.getByTestId('device-last-device-1')).toBeVisible();
+    await expect(page.locator('.devices-table')).toContainText('소프트웨어');
+    await expectNoNewViolations(page);
+  });
+
+  test('장비 목록: 검수 중단·마스킹 경고', async ({ page }) => {
+    await page.goto('/devices');
+    await openDevPanel(page);
+    await page.getByLabel('2호기 서버 통신', { exact: true }).selectOption({ label: '끊김' });
+    await setDevCheckbox(page, '1호기 마스킹 실패', true);
+    await expect(page.getByTestId('masking-alert')).toBeVisible();
+    await expect(page.getByTestId('device-status-device-2')).toContainText('검수 중단');
+    await expectNoNewViolations(page);
+  });
+
+  test('장비 상세(검수 중단)', async ({ page }) => {
+    await page.goto('/devices/device-2');
+    await expect(page.getByTestId('version-list')).toContainText('1.4.2');
+    await openDevPanel(page);
+    await page.getByLabel('2호기 카메라', { exact: true }).selectOption({ label: '끊김' });
+    await expect(page.getByTestId('device-availability')).toContainText('이 장비는 검수할 수 없습니다');
+    await expectNoNewViolations(page);
+  });
+
+  test('장비 정보 불러오기 실패', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '장비 정보 요청을 서버 오류로 실패시키기', true);
+    await page.evaluate(() => { history.pushState({}, '', '/devices/device-1'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByTestId('device-info-error')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('없는 장비', async ({ page }) => {
+    await page.goto('/devices/device-9');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('장비를 찾을 수 없습니다');
+    await expectNoNewViolations(page);
+  });
+
   test('로그인 만료 창', async ({ page }) => {
     await page.goto('/history');
     await waitLoaded(page);
