@@ -1,0 +1,91 @@
+import type { ApiErrorKind } from '../../lib/api/client';
+import type { Decision, ErrorType, Inspection, Judgment, JudgmentInput } from '../inspections/types';
+
+// S-04 판정 폼의 활성·검증 규칙(순수 함수). 계획 §4-3, D-002.
+
+export interface FormValues {
+  decision?: Decision;
+  errorType?: ErrorType;
+  memo: string;
+  actionDone: boolean;
+}
+
+export type FieldName = 'decision' | 'errorType';
+export interface FieldError { field: FieldName; message: string }
+
+export const emptyValues: FormValues = { memo: '', actionDone: false };
+
+/** 오류 유형·조치 완료는 실제 오류를 골랐을 때만 활성. */
+export function isErrorDetailEnabled(values: FormValues) {
+  return values.decision === 'error';
+}
+
+/** 판정 대상: AI가 이상 가능성·판독 불가로 본 건 중 아직 판정이 없는 건. 개수 일치 건은 판정하지 않는다(D-005 미구현). */
+export function canJudge(item: Inspection) {
+  return item.aiResult !== 'match' && !item.judgment;
+}
+
+/**
+ * 재판정 대상(V1-410): 판정이 있는 건. 오늘·지난 기록 모두(기간 제한은 팀 확인 필요).
+ * 누가 바꿀 수 있는지는 서버가 정한다(403). 화면은 버튼을 숨기지 않는다.
+ */
+export function canRejudge(item: Inspection) {
+  return item.aiResult !== 'match' && Boolean(item.judgment);
+}
+
+/** 재판정 폼의 시작값: 저장된 판정. */
+export function valuesFromJudgment(judgment: Judgment): FormValues {
+  return { decision: judgment.decision, errorType: judgment.errorType, memo: judgment.memo, actionDone: judgment.actionDone ?? false };
+}
+
+/** 전송될 내용 기준으로 같은지 본다(AI 오검출이면 오류 유형·조치 완료는 비교하지 않는다). */
+export function sameJudgment(a: FormValues, b: FormValues) {
+  if (a.decision !== b.decision || a.memo.trim() !== b.memo.trim()) return false;
+  return a.decision !== 'error' || (a.errorType === b.errorType && a.actionDone === b.actionDone);
+}
+
+/** 오류 유형 필수는 계획 §5-2 #8 제안을 따른다(팀 확정 전). 재판정이면 바뀐 내용이 있어야 한다. */
+export function validate(values: FormValues, initial?: FormValues): FieldError[] {
+  if (!values.decision) return [{ field: 'decision', message: '실제 오류 또는 AI 오검출을 선택하세요.' }];
+  if (values.decision === 'error' && !values.errorType) return [{ field: 'errorType', message: '실제 오류의 오류 유형을 선택하세요.' }];
+  if (initial && sameJudgment(values, initial)) return [{ field: 'decision', message: '저장된 판정과 같습니다. 판정·오류 유형·메모·조치 완료 중 하나를 바꾸거나 변경 취소를 누르세요.' }];
+  return [];
+}
+
+/** 전송 본문. AI 오검출이면 오류 유형·조치 완료를 넣지 않는다(완료 조건 6). 폼 값은 그대로 남겨 다시 실제 오류를 고르면 복원한다. */
+export type JudgmentBody = Omit<JudgmentInput, 'idempotencyKey'>;
+export function toInput(values: FormValues, version: number): JudgmentBody {
+  const base = { decision: values.decision!, memo: values.memo.trim(), version };
+  return values.decision === 'error' ? { ...base, errorType: values.errorType, actionDone: values.actionDone } : base;
+}
+
+/** 마지막으로 보낸 저장 요청의 내용과 중복 방지 번호. */
+export interface SentRequest { fingerprint: string; idempotencyKey: string }
+
+/**
+ * 중복 방지 번호(idempotencyKey)를 정한다. 같은 검수 건에 같은 내용(판정·오류 유형·메모·조치 완료·version)을
+ * 다시 보내면 직전 번호를 그대로 쓴다. 응답만 못 받은 요청을 다시 보내도 서버가 한 번만 처리한다.
+ * 하나라도 다르면 새 번호를 만든다. 같은 번호를 쓰면 서버가 고친 내용을 무시하고 예전 결과를 돌려주기 때문이다.
+ */
+export function requestFor(previous: SentRequest | null, id: string, body: JudgmentBody, newKey: () => string): SentRequest {
+  const fingerprint = JSON.stringify([id, body.decision, body.errorType ?? null, body.actionDone ?? null, body.memo, body.version]);
+  return previous?.fingerprint === fingerprint ? previous : { fingerprint, idempotencyKey: newKey() };
+}
+
+/** 새 판정은 입력이 하나라도 있으면, 재판정은 저장된 판정과 다르면 변경 있음. */
+export function isDirty(values: FormValues, initial?: FormValues) {
+  if (initial) return !sameJudgment(values, initial);
+  return Boolean(values.decision || values.errorType || values.memo.trim() || values.actionDone);
+}
+
+export function saveErrorMessage(kind: ApiErrorKind) {
+  switch (kind) {
+    case 'network': return '네트워크 연결이 끊겨 저장하지 못했습니다. 연결을 확인한 뒤 다시 저장하세요.';
+    case 'unauthorized': return '로그인이 만료돼 저장하지 못했습니다. 다시 로그인한 뒤 저장하세요.';
+    case 'forbidden': return '이 판정을 저장·변경할 권한이 없습니다. 관리약사에게 권한을 확인하세요.';
+    case 'conflict': return '다른 약사가 먼저 판정을 저장했습니다. 저장된 판정을 확인한 뒤 다시 저장하세요.';
+    case 'not-found': return '검수 건을 찾을 수 없어 저장하지 못했습니다. 목록에서 다시 선택하세요.';
+    case 'validation': return '입력값을 확인한 뒤 다시 저장하세요.';
+    default: return '서버 오류로 저장하지 못했습니다. 잠시 후 다시 저장하세요.';
+  }
+}

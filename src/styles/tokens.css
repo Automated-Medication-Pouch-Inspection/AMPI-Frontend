@@ -1,1 +1,62 @@
-:root { --primary: #2457a7; --text: #172b4d; --muted: #59677a; --background: #f5f7fa; --surface: #ffffff; --border: #dfe4ec; }
+/*
+ * 색 토큰. 화면 코드(global.css·컴포넌트)는 색 값을 직접 쓰지 않고 이 이름만 쓴다.
+ * 디자인팀 팔레트(Figma Foundations)가 오면 이 파일의 값만 바꾼다(계획 §6).
+ * 글자색(--*-fg)은 같은 계열 배경(--*-bg)과 흰 표면 위에서 WCAG AA 4.5:1 이상이 되도록 골랐다.
+ * --primary 값을 바꾸면 src/styles/theme.ts의 antd 테마 값도 같이 바꾼다.
+ */
+:root {
+  /* 기본 */
+  --primary: #2457a7;
+  --primary-bg: #e7edf8;
+  --selected-bg: #f7faff;
+  --text: #172b4d;
+  --muted: #59677a;
+  --background: #f5f7fa;
+  --surface: #ffffff;
+  --border: #dfe4ec;
+  --focus: #1d4ed8;
+  --shadow-overlay: 0 12px 32px rgba(23, 43, 77, .22);
+
+  /* 상태: 위험(중단·미확인·오류 문구) */
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --danger-bg-strong: #fff1f0;
+  --danger-border: #ffa39e;
+  --danger-border-soft: #ffccc7;
+
+  /* 상태: 주의(이상 가능성·장비 주의·복구 안내) */
+  --warn: #8a4b00;
+  --warn-bg: #fff7e6;
+  --warn-bg-soft: #fffaf0;
+  --warn-border: #ffc069;
+  --warn-border-soft: #ffd591;
+
+  /* 상태: 확인 필요(판독 불가) */
+  --caution: #6b4e00;
+  --caution-bg: #fffbe6;
+  --caution-border: #ffe58f;
+
+  /* 상태: 실제 오류(약사 판정) */
+  --error: #a8200d;
+  --error-bg: #fff2e8;
+  --error-border: #ffbb96;
+
+  /* 상태: 정상 */
+  --ok: #1f6f3a;
+  --ok-bg: #f6ffed;
+  --ok-border: #b7eb8f;
+
+  /* 상태: 정보(AI 오검출 판정·촬영 대기 등) */
+  --info: #1d4f91;
+  --info-bg: #eef4fc;
+  --info-border: #a9c4ec;
+
+  /* 상태: 중립(연결 대기·일시정지) */
+  --neutral: #45556b;
+  --neutral-bg: #f2f4f7;
+  --neutral-border: #d0d7e2;
+
+  /* 기타 */
+  --detection: #fa541c;
+  --dev-bg: #fffdf5;
+}

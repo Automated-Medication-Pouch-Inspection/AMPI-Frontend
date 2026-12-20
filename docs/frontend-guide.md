@@ -4,7 +4,8 @@
 - 여러 기능에서 공통으로 쓰는 UI만 `src/components`에 둡니다.
 - 서버 요청은 기능별 `api.ts`, 공통 전송 처리는 `lib/api/client.ts`에 둡니다.
 - `contexts`에는 Provider를 둡니다. `store`는 전역 상태가 필요해질 때 추가합니다.
-- Ant Design 기본 표·입력·상태 표시를 사용하고 CSS 토큰으로 색상·간격을 일관되게 관리합니다.
+- Ant Design 기본 표·입력을 사용하고, 색은 `src/styles/tokens.css`의 토큰 이름으로만 씁니다. CSS·컴포넌트에 색 값(`#…`)이나 antd 색 이름(`green` 등)을 직접 쓰지 않습니다.
+- 상태 태그는 `components/ui/StatusTag`의 tone(danger·warn·caution·error·ok·info·neutral)으로 표시합니다. 디자인 팔레트가 오면 `tokens.css` 값만 바꾸고, `--primary`는 `styles/theme.ts`도 함께 바꿉니다.
 - 장식보다 목록 가독성·명확한 상태·키보드 접근을 우선합니다.
 - 가상 데이터와 실제 API를 구별하고 저장하지 않은 결과를 저장 완료로 표시하지 않습니다.
 - 새 기능을 추가할 때 타입 검사·린트를 실행하고, 핵심 행동 변경에는 해당 행동을 검증합니다.
