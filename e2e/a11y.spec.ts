@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openDevPanel, pick, setDevCheckbox, test, waitLoaded } from './fixtures';
+import { chooseDecision, expect, openDevPanel, openUserMenu, pick, setDevCheckbox, test, waitLoaded } from './fixtures';
 
 // axe-core 자동 접근성 검사(WCAG 2.2 AA + best-practice).
 // 아래 알려진 항목만 통과시킨다. 새로 생긴 위반은 실패로 본다.
@@ -126,7 +126,7 @@ test.describe('접근성(axe)', () => {
     await setDevCheckbox(page, '다음 저장 직전에 박약사가 먼저 판정(동시 저장)', true);
     await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('1호기 · #0142 약포지 판정');
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await page.getByRole('button', { name: '판정 저장' }).click();
     await page.getByRole('dialog').getByRole('button', { name: '저장된 판정 유지' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -141,7 +141,7 @@ test.describe('접근성(axe)', () => {
     await setDevCheckbox(page, '다음 저장 직전에 박약사가 먼저 판정(동시 저장)', true);
     await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('1호기 · #0142 약포지 판정');
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await page.getByRole('button', { name: '판정 저장' }).click();
     await expect(page.getByRole('dialog', { name: '다른 약사가 먼저 판정했습니다' })).toBeVisible();
     await expectNoNewViolations(page);
@@ -217,7 +217,7 @@ test.describe('접근성(axe)', () => {
 
   test('사용자 메뉴 열림', async ({ page }) => {
     await page.goto('/live');
-    await page.getByTestId('user-menu').click();
+    await openUserMenu(page);
     await expect(page.getByTestId('user-menu-info')).toBeVisible();
     await expectNoNewViolations(page);
   });
@@ -240,7 +240,7 @@ test.describe('접근성(axe)', () => {
   // 4-3단계: 계정 관리(S-09)
   async function openAccounts(page: Page) {
     await page.goto('/live');
-    await page.getByTestId('user-menu').click();
+    await openUserMenu(page);
     await page.getByRole('menuitem', { name: '계정 관리' }).click();
     await expect(page.locator('.accounts-table')).toBeVisible();
   }
@@ -279,7 +279,7 @@ test.describe('접근성(axe)', () => {
   test('계정 목록 불러오기 실패', async ({ page }) => {
     await page.goto('/live');
     await setDevCheckbox(page, '계정 요청을 서버 오류로 실패시키기', true);
-    await page.getByTestId('user-menu').click();
+    await openUserMenu(page);
     await page.getByRole('menuitem', { name: '계정 관리' }).click();
     await expect(page.getByText('계정 목록을 불러오지 못했습니다')).toBeVisible();
     await expectNoNewViolations(page);

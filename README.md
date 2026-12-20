@@ -57,7 +57,7 @@ npm run dev
 ## 작업 방식
 
 - GitHub 저장소에 처음 올리는 한 번만 `main`에 직접 push합니다. 그 이후로는 `main`에 직접 올리지 않고 작업 브랜치를 만든 뒤 PR로 합칩니다.
-- PR을 올리기 전에 `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:e2e`를 통과시킵니다. 단계가 끝나면 [하네스](docs/harness.md) 순서대로 검토합니다. PR 자동 검사(CI)는 추가 예정입니다(D-009).
+- PR을 올리기 전에 `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:e2e`를 통과시킵니다. 단계가 끝나면 [하네스](docs/harness.md) 순서대로 검토합니다. PR에서는 같은 검사가 GitHub Actions(CI, D-009)로 다시 돌아갑니다.
 - 화면 동작을 바꾸면 PR 설명에 관련 화면 ID(S-xx)와 기능 ID(V1-xxx), 브라우저에서 확인한 시나리오를 적습니다.
 - 가상 데이터로 확인한 결과와 실제 서버·장비 연동 결과를 구분해 적습니다.
 
@@ -78,7 +78,7 @@ npm run dev
 - 작업 브랜치는 원격에 push합니다. 진행 상황을 브랜치와 PR로 볼 수 있게 하기 위해서입니다.
 - 병합은 **Create a merge commit**으로 합니다. 쌓인 PR이 모두 정리될 때까지 Squash·Rebase 병합은 쓰지 않습니다.
 - 병합하면 작업 브랜치는 자동으로 지워집니다. 쌓인 다음 PR의 base는 GitHub이 `develop`으로 바꿉니다.
-- 병합하려면 리뷰 승인 1명이 필요합니다. CI(D-009)가 추가되면 그 검사를 통과해야 병합할 수 있게 합니다.
+- 병합하려면 CI(D-009)의 검사 두 개를 통과해야 합니다. 리뷰 승인은 필수가 아닙니다(2026-12-20 변경, D-011).
 - release 브랜치는 두지 않습니다. 실제 배포와 QA 단계가 생기면 다시 정합니다.
 
 ## 파일 구조

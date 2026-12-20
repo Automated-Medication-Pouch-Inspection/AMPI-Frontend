@@ -13,6 +13,10 @@
 
 `npm run test:e2e`는 개발 서버(5173 포트)를 직접 띄웁니다. 이미 떠 있으면 그 서버를 씁니다. 결과 보고서는 `npx playwright show-report`로 열 수 있습니다. 화면을 보면서 돌리려면 `npm run test:e2e:ui`를 씁니다.
 
+### PR 자동 검사(CI)
+
+PR을 올리거나 `main`·`develop`에 병합되면 GitHub Actions(`.github/workflows/ci.yml`)가 위 네 명령을 Node 22, 한국 시간대로 실행합니다. e2e가 실패하면 Actions 실행 화면의 `playwright-report` 파일(7일 보관)에서 화면과 trace를 볼 수 있습니다.
+
 ### 처음 한 번
 
 ```sh
