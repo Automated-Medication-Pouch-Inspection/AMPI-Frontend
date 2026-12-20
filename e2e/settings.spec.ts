@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openDevPanel, setDevCheckbox, softNavigate, test, waitLoaded } from './fixtures';
+import { chooseDecision, expect, openDevPanel, openUserMenu, setDevCheckbox, softNavigate, test, waitLoaded } from './fixtures';
 
 // 5-1단계: 설정 메뉴, 알림 및 개인정보(S-10, V1-801~803), 구독 및 라이선스(S-12, V1-804~806).
 
@@ -9,7 +9,7 @@ const popupSwitch = (page: Page) => page.getByRole('switch', { name: '팝업 알
 const alertPopup = (page: Page) => page.getByTestId('alert-popup');
 
 async function openSettings(page: Page) {
-  await page.getByTestId('user-menu').click();
+  await openUserMenu(page);
   await page.getByRole('menuitem', { name: '설정' }).click();
   await expect(heading(page)).toHaveText('알림 및 개인정보');
   await expect(page.getByTestId('user-menu-info')).toBeHidden();
@@ -132,7 +132,7 @@ test.describe('5-1단계 알림 및 개인정보(S-10)', () => {
     await popupSwitch(page).click();
     await page.getByRole('link', { name: '실시간 검수', exact: true }).click();
     await page.getByRole('link', { name: /약포지 확인$/ }).first().click();
-    await page.locator('.decision-options').getByText('AI 오검출').click();
+    await chooseDecision(page, 'AI 오검출');
     await page.getByTestId('topbar-popup-off').click();
     await expect(page.getByRole('dialog')).toContainText('저장하지 않은 판정이 있습니다');
     await page.getByRole('button', { name: '저장하지 않고 이동' }).click();
