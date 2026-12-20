@@ -2,16 +2,16 @@ import { Alert, Button, Result } from 'antd';
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { StatusTag } from '../../../components/ui/StatusTag';
+import { useApiData } from '../../../hooks/useApiData';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { formatDate, formatDay, formatTime } from '../../../utils/formatDate';
 import { componentLabels, componentStatusLabels, sessionStatusLabels } from '../../inspections/constants';
-import { componentOrder, deviceStatusTag } from '../../inspections/deviceStatus';
+import { componentOrder, deviceStatusTag, maskingView } from '../../inspections/deviceStatus';
 import type { Device } from '../../inspections/types';
 import { findDevice, selectDeviceTimeline, useInspectionStore } from '../../inspections/useInspectionStore';
 import { fetchDevice } from '../api';
 import { MaskingAlert } from '../components/MaskingAlert';
-import { availabilityText, componentHelp, componentTones, lastCapture, loadFailureMessage, maskingView } from '../deviceRules';
-import { useDeviceInfo } from '../useDeviceInfo';
+import { availabilityText, componentHelp, componentTones, lastCapture, loadFailureMessage } from '../deviceRules';
 
 // S-06 장비 상세(V1-201 상세 진입, V1-202~207). 상태는 실시간 저장소, 버전·마지막 촬영은 장비 정보 API에서 받는다.
 export function DeviceDetailPage() {
@@ -38,7 +38,7 @@ function DeviceDetail({ device }: { device: Device }) {
   usePageTitle(`${device.name} 장비 상태`);
   const { inspections } = useInspectionStore();
   const load = useCallback(() => fetchDevice(device.id), [device.id]);
-  const { state, reload } = useDeviceInfo(load);
+  const { state, reload } = useApiData(load);
   // 실시간 상태에는 남아 있지만 서버에는 없는 장비(약국에서 빠진 장비 등)는 찾을 수 없음으로 안내한다.
   if (state.status === 'error' && state.kind === 'not-found') return <DeviceNotFound />;
   const info = state.status === 'ready' ? state.data : undefined;

@@ -3,7 +3,7 @@ import type { ApiErrorKind } from '../../lib/api/client';
 import { formatTime } from '../../utils/formatDate';
 import { componentLabels, sessionStatusMessages } from '../inspections/constants';
 import { disconnectedText } from '../inspections/deviceStatus';
-import type { ComponentStatus, Device, DeviceComponent, Inspection, MaskingStatus } from '../inspections/types';
+import type { ComponentStatus, Device, DeviceComponent, Inspection } from '../inspections/types';
 import type { DeviceInfo } from './types';
 
 // S-06 장비 상태의 문구·표시 기준. 문구를 바꿀 때는 이 파일만 고친다.
@@ -36,13 +36,6 @@ export function availabilityText(device: Device): string {
   if (device.connection === 'connecting') return '연결 대기 · 연결되기 전까지 검수 결과가 들어오지 않습니다';
   if (device.session.status === 'inspecting') return '검수 가능 · 카메라 켜짐 · 연속 판독';
   return `검수 가능 · ${sessionStatusMessages[device.session.status]}`;
-}
-
-/** 장비 마스킹 표시(V1-207). 알 수 없음도 차단으로 본다(fail closed, 계획 §3-3). */
-export function maskingView(status: MaskingStatus): { tone: StatusTone; label: string } {
-  if (status === 'ok') return { tone: 'ok', label: '작동' };
-  if (status === 'failed') return { tone: 'danger', label: '미작동' };
-  return { tone: 'danger', label: '확인 불가' };
 }
 
 export function maskingWarning(device: Device) {
