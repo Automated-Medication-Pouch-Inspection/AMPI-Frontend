@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openDevPanel, softNavigate, test } from './fixtures';
+import { chooseDecision, expect, openDevPanel, openUserMenu, softNavigate, test } from './fixtures';
 
 // 4-2단계: 로그인(S-01·V1-101), 비밀번호 재설정(S-01R·V1-102), 자동 로그아웃(V1-103), 약국 선택(S-02·V1-104),
 // 상단바 약국명·사용자 메뉴(V1-601·604), 401 재로그인·403 안내. 가상 인증 서버(src/mocks/mockAuth.ts) 기준.
@@ -12,11 +12,6 @@ async function login(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel('이메일').fill(email);
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
-}
-
-async function openUserMenu(page: Page) {
-  await page.getByTestId('user-menu').click();
-  await expect(page.getByTestId('user-menu-info')).toBeVisible();
 }
 
 async function setIdle(page: Page, timeoutSec: number, warningSec: number) {
@@ -221,7 +216,7 @@ test.describe('세션 사용자로 판정(4-1 재판정 조건)', () => {
     await page.goto('/live');
     await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
     await expect(heading(page)).toHaveText('1호기 · #0142 약포지 판정');
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await page.getByRole('button', { name: '판정 저장' }).click();
     await expect(page.locator('.flash-notice')).toContainText('김약사');
     // 내 판정은 확인 없이 바로 수정(새로고침하면 가상 저장소가 초기화되므로 앱 안에서 이동)
@@ -248,7 +243,7 @@ test.describe('401·자동 로그아웃(V1-103)', () => {
     await expect(heading(page)).toHaveText('1호기 · #0142 약포지 판정');
     await openDevPanel(page);
     await page.getByRole('button', { name: '서버 세션 만료(다음 요청부터 401)' }).click();
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await page.getByRole('button', { name: '판정 저장' }).click();
     const dialog = page.getByRole('dialog', { name: '로그인이 만료됐습니다' });
     await expect(dialog).toBeVisible();

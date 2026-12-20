@@ -86,3 +86,18 @@ export async function setHistoryDelay(page: Page, ms: number) {
 export async function softNavigate(page: Page, url: string) {
   await page.evaluate(next => { history.pushState({}, '', next); dispatchEvent(new PopStateEvent('popstate')); }, url);
 }
+
+/**
+ * 약포지 판정(S-04) 폼에서 판정을 고른다. 폼 안에서만 찾으므로 판정 화면이 뜰 때까지 기다린다.
+ * 실시간 검수 표에도 같은 문구의 태그가 있어, 화면 전체에서 찾으면 전환 전에 다른 행을 누를 수 있다.
+ */
+export async function chooseDecision(page: Page, label: 'AI 오검출' | '실제 오류') {
+  await page.getByRole('form', { name: /^약사 판정/ }).getByText(label, { exact: true }).click();
+}
+
+/** 사용자 메뉴를 열고 열림 애니메이션이 끝날 때까지 기다린다. antd는 애니메이션 중에 누른 항목을 무시한다. */
+export async function openUserMenu(page: Page) {
+  await page.getByTestId('user-menu').click();
+  await expect(page.getByTestId('user-menu-info')).toBeVisible();
+  await expect(page.locator('.user-menu .ant-dropdown')).not.toHaveClass(/ant-slide-/);
+}

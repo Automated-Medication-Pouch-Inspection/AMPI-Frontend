@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openDevPanel, setDevCheckbox, softNavigate, test, waitLoaded } from './fixtures';
+import { chooseDecision, expect, openDevPanel, setDevCheckbox, softNavigate, test, waitLoaded } from './fixtures';
 
 // 4-1단계: 재판정(V1-410)과 동시 판정 충돌(팀 결정 14·회의 안건 1 임시값).
 // 가상 데이터: DEMO-008(1호기 #0139)은 이약사가 AI 오검출로 판정한 건, DEMO-001(#0142)·DEMO-002(2호기 #0126)는 미확인.
@@ -54,7 +54,7 @@ test.describe('재판정', () => {
     await softNavigate(page, '/inspections/DEMO-008');
     await page.getByRole('button', { name: '판정 변경' }).click();
     await page.getByRole('dialog').getByRole('button', { name: '판정 변경' }).click();
-    await page.getByText('실제 오류', { exact: true }).click();
+    await chooseDecision(page, '실제 오류');
     await page.locator('.ant-select').filter({ has: page.locator('#error-type') }).click();
     await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '정제 과다' }).click();
     await page.getByRole('button', { name: '판정 변경 저장' }).click();
@@ -116,7 +116,7 @@ test.describe('재판정', () => {
     const confirm = page.getByRole('dialog');
     await expect(confirm.or(judgmentForm(page))).toBeVisible();
     if (await confirm.isVisible()) await confirm.getByRole('button', { name: '판정 변경' }).click();
-    await page.getByText('실제 오류', { exact: true }).click();
+    await chooseDecision(page, '실제 오류');
     await page.locator('.ant-select').filter({ has: page.locator('#error-type') }).click();
     await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '기타' }).click();
     await page.getByRole('button', { name: '판정 변경 저장' }).click();
@@ -130,7 +130,7 @@ test.describe('동시 판정 충돌', () => {
     await page.goto('/live');
     await setDevCheckbox(page, '다음 저장 직전에 박약사가 먼저 판정(동시 저장)', true);
     await openFromLive(page, '1호기 #0142');
-    await page.getByText('실제 오류', { exact: true }).click();
+    await chooseDecision(page, '실제 오류');
     await page.locator('.ant-select').filter({ has: page.locator('#error-type') }).click();
     await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '정제 부족' }).click();
     await page.getByRole('button', { name: '판정 저장' }).click();
@@ -154,7 +154,7 @@ test.describe('동시 판정 충돌', () => {
     await page.goto('/live');
     await setDevCheckbox(page, '다음 저장 직전에 박약사가 먼저 판정(동시 저장)', true);
     await openFromLive(page, '1호기 #0142');
-    await page.getByText('실제 오류', { exact: true }).click();
+    await chooseDecision(page, '실제 오류');
     await page.locator('.ant-select').filter({ has: page.locator('#error-type') }).click();
     await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '정제 부족' }).click();
     await page.getByRole('button', { name: '판정 저장' }).click();
@@ -179,7 +179,7 @@ test.describe('동시 판정 충돌', () => {
     await page.getByRole('button', { name: '열린 약포지를 박약사가 판정(실시간)' }).click();
     await expect(status(page)).toContainText(/박약사가 \d{2}:\d{2}:\d{2}에 AI 오검출로 판정했습니다\. 입력한 내용은 그대로 있습니다/);
     await expect(page.getByLabel('메모')).toHaveValue('직접 확인 중');
-    await page.getByText('실제 오류', { exact: true }).click();
+    await chooseDecision(page, '실제 오류');
     await page.locator('.ant-select').filter({ has: page.locator('#error-type') }).click();
     await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '정제 과다' }).click();
     await page.getByRole('button', { name: '판정 저장' }).click();
@@ -202,7 +202,7 @@ test.describe('동시 판정 충돌', () => {
     await page.goto('/live');
     await openFromLive(page, '2호기 #0126');
     // 입력을 시작한 뒤(폼 고정) 박약사가 AI 오검출로 판정한다.
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await openDevPanel(page);
     await page.getByRole('button', { name: '열린 약포지를 박약사가 판정(실시간)' }).click();
     await expect(status(page)).toContainText('입력한 내용은 그대로 있습니다');
@@ -217,7 +217,7 @@ test.describe('동시 판정 충돌', () => {
     await setSaveDelay(page, 600);
     await setDevCheckbox(page, '다음 저장 직전에 박약사가 먼저 판정(동시 저장)', true);
     await openFromLive(page, '1호기 #0142');
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     const save = page.getByRole('button', { name: '판정 저장' });
     await save.click();
     await page.getByRole('button', { name: '저장 중…' }).click({ force: true });
@@ -229,7 +229,7 @@ test.describe('동시 판정 충돌', () => {
     await page.goto('/live');
     await setDevCheckbox(page, '다음 저장은 서버에 반영하고 응답만 끊기(네트워크 오류)', true);
     await openFromLive(page, '1호기 #0142');
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await page.getByLabel('메모').fill('그림자');
     await page.getByRole('button', { name: '판정 저장' }).click();
     await expect(page.locator('.save-error')).toContainText('네트워크 연결이 끊겨');
@@ -246,7 +246,7 @@ test.describe('동시 판정 충돌', () => {
     await page.goto('/live');
     await setDevCheckbox(page, '다음 저장은 서버에 반영하고 응답만 끊기(네트워크 오류)', true);
     await openFromLive(page, '1호기 #0142');
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await page.getByRole('button', { name: '판정 저장' }).click();
     await expect(page.locator('.save-error')).toContainText('네트워크 연결이 끊겨');
     await page.getByLabel('메모').fill('고친 메모');

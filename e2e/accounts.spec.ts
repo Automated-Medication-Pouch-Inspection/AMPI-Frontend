@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openDevPanel, setDevCheckbox, softNavigate, test } from './fixtures';
+import { expect, openDevPanel, openUserMenu, setDevCheckbox, softNavigate, test } from './fixtures';
 
 // 4-3단계: 계정 관리(S-09) — 계정 목록(V1-105), 초대·초대 수락(V1-106), 역할 지정(V1-107), 비활성화(V1-108).
 // 가상 계정 서버(src/mocks/mockAccounts.ts) 기준. 기본 세션은 김약사(메디약국 관리약사).
@@ -21,7 +21,7 @@ async function login(page: Page, email: string, password = PASSWORD) {
 
 async function openAccounts(page: Page) {
   await page.goto('/live');
-  await page.getByTestId('user-menu').click();
+  await openUserMenu(page);
   await page.getByRole('menuitem', { name: '계정 관리' }).click();
   await expect(heading(page)).toHaveText('계정 관리');
   await expect(row(page, 'kim@medilux.test')).toBeVisible();
@@ -41,7 +41,7 @@ async function confirm(page: Page, button: string) {
 }
 
 async function signOutFromMenu(page: Page) {
-  await page.getByTestId('user-menu').click();
+  await openUserMenu(page);
   await page.getByRole('menuitem', { name: '로그아웃' }).click();
   await expect(heading(page)).toHaveText('로그인');
 }
@@ -90,7 +90,7 @@ test.describe('권한(서버 검사)', () => {
     await page.goto('/login');
     await login(page, 'choi@medilux.test');
     await expect(page).toHaveURL(/\/live$/);
-    await page.getByTestId('user-menu').click();
+    await openUserMenu(page);
     await expect(page.getByTestId('user-menu-info')).toContainText('약사 · 메디약국');
     await expect(page.getByRole('menuitem', { name: '계정 관리' })).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -139,7 +139,7 @@ test.describe('계정 초대(V1-106)', () => {
     await openAccounts(page);
     await invite(page, 'jung@medilux.test');
     await expect(statusOf(page, 'jung@medilux.test')).toHaveText('대기');
-    await page.getByTestId('user-menu').click();
+    await openUserMenu(page);
     await page.getByRole('menuitem', { name: '약국 변경' }).click();
     await page.getByRole('button', { name: /하나약국/ }).click();
     await expect(heading(page)).toHaveText('계정 관리');
@@ -178,7 +178,7 @@ test.describe('계정 초대(V1-106)', () => {
     await expect(page.getByTestId('login-reason')).toHaveText('계정을 만들었습니다. 새 비밀번호로 로그인하세요.');
     await login(page, 'jung@medilux.test', NEW_PASSWORD);
     await expect(page).toHaveURL(/\/live$/);
-    await page.getByTestId('user-menu').click();
+    await openUserMenu(page);
     await expect(page.getByTestId('user-menu-info')).toContainText('정약사');
     await expect(page.getByTestId('user-menu-info')).toContainText('약사 · 메디약국');
     await page.keyboard.press('Escape');
@@ -187,7 +187,7 @@ test.describe('계정 초대(V1-106)', () => {
     // 관리약사 목록에서는 활성으로 보인다.
     await login(page, 'kim@medilux.test');
     await page.getByRole('button', { name: /메디약국/ }).click();
-    await page.getByTestId('user-menu').click();
+    await openUserMenu(page);
     await page.getByRole('menuitem', { name: '계정 관리' }).click();
     await expect(row(page, 'jung@medilux.test')).toContainText('정약사');
     await expect(statusOf(page, 'jung@medilux.test')).toHaveText('활성');
@@ -258,7 +258,7 @@ test.describe('역할 지정(V1-107)·비활성화(V1-108)', () => {
     await confirm(page, '약사로 바꾸기');
     await expect(page).toHaveURL(/\/live$/);
     await expect(page.locator('.flash-notice')).toContainText('역할을 약사로 바꿨습니다');
-    await page.getByTestId('user-menu').click();
+    await openUserMenu(page);
     await expect(page.getByTestId('user-menu-info')).toContainText('약사 · 메디약국');
     await expect(page.getByRole('menuitem', { name: '계정 관리' })).toHaveCount(0);
   });
