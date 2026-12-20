@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openDevPanel, setDevCheckbox, softNavigate, test } from './fixtures';
+import { chooseDecision, expect, openDevPanel, setDevCheckbox, softNavigate, test } from './fixtures';
 
 // 3단계: 장비·장애 상태와 이상 알림(docs/plan-s03-s05.md §7, V1-201~207, 303, 309~312, 602, 605~608).
 // 가상 이벤트 소스(mockRealtime)를 개발용 패널로 조작한다. 이벤트는 기본 300ms 뒤에 화면에 반영된다.
@@ -194,7 +194,7 @@ test.describe('3단계 이상 알림', () => {
     await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
     // 판정 화면이 뜬 뒤에 누른다(실시간 검수의 최근 판정에도 "AI 오검출" 글자가 있다).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('1호기 · #0142 약포지 판정');
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await capture(page, '2호기', '이상 가능성');
     await popup(page).getByRole('button', { name: '약포지 확인' }).click();
     await expect(page.locator('.ant-modal-confirm-title')).toHaveText('저장하지 않은 판정이 있습니다');
@@ -241,7 +241,7 @@ test.describe('3단계 이상 알림', () => {
     await capture(page, '1호기', '이상 가능성');
     await expect(popup(page)).toBeVisible();
     await popup(page).getByRole('button', { name: '약포지 확인' }).click();
-    await page.getByText('AI 오검출', { exact: true }).click();
+    await chooseDecision(page, 'AI 오검출');
     await page.getByRole('button', { name: '판정 저장' }).click();
     await expect(page).toHaveURL(/\/live$/);
     await expect(popup(page)).toHaveCount(0);
