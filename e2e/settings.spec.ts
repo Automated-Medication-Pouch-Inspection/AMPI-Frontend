@@ -127,6 +127,28 @@ test.describe('5-1단계 알림 및 개인정보(S-10)', () => {
     await expect(page.getByTestId('topbar-popup-off')).toBeVisible();
   });
 
+  test('저장하지 않은 판정이 있으면 상단바 꺼짐 표시로 이동하기 전에 확인한다', async ({ page }) => {
+    await page.goto('/settings/notifications');
+    await popupSwitch(page).click();
+    await page.getByRole('link', { name: '실시간 검수', exact: true }).click();
+    await page.getByRole('link', { name: /약포지 확인$/ }).first().click();
+    await page.locator('.decision-options').getByText('AI 오검출').click();
+    await page.getByTestId('topbar-popup-off').click();
+    await expect(page.getByRole('dialog')).toContainText('저장하지 않은 판정이 있습니다');
+    await page.getByRole('button', { name: '저장하지 않고 이동' }).click();
+    await expect(heading(page)).toHaveText('알림 및 개인정보');
+  });
+
+  test('다른 탭에서 바꾼 알림 설정을 바로 따라간다', async ({ page, context }) => {
+    await page.goto('/settings/notifications');
+    const other = await context.newPage();
+    await other.goto('/login');
+    await other.evaluate(() => { localStorage.setItem('medilux.alertPopup', 'off'); });
+    await expect(page.getByTestId('topbar-popup-off')).toBeVisible();
+    await other.evaluate(() => { localStorage.setItem('medilux.alertPopup', 'on'); });
+    await expect(page.getByTestId('topbar-popup-off')).toHaveCount(0);
+  });
+
   test('소리와 팝업을 모두 끄면 더 강하게 안내한다', async ({ page }) => {
     await page.goto('/settings/notifications');
     await popupSwitch(page).click();

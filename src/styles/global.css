@@ -349,6 +349,8 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .setting-control { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 /* antd 꺼짐 색(rgba(0,0,0,.25))은 흰 배경 대비가 모자라 --neutral 토큰으로 바꾼다(WCAG 1.4.11). */
 .setting-control .ant-switch:not(.ant-switch-checked), .setting-control .ant-switch:not(.ant-switch-checked):hover { background: var(--neutral); }
+/* antd 포커스 색이 흰 배경에서 흐려 전역 포커스 색으로 맞춘다. */
+.setting-control .ant-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .setting-preview { margin-top: 14px; }
 .masking-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
 .masking-list li { display: flex; align-items: center; gap: 12px; }

@@ -1,5 +1,7 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import type { MouseEvent } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { navigation, upcomingNavigation } from '../../constants/navigation';
+import { requestLeave } from '../ui/leaveGuard';
 import { DemoNotice } from '../ui/DemoNotice';
 import { ConnectionBanner } from '../ui/ConnectionBanner';
 import { FlashNotice } from '../ui/FlashNotice';
@@ -20,6 +22,14 @@ export function AppLayout() {
   const summary = summarizeDevices(useDevices());
   const { soundOn, popupOn } = useAlerts();
   const location = useLocation();
+  const navigate = useNavigate();
+
+  /** 저장하지 않은 판정이 있으면 S-04의 확인 창을 거친다. 새 탭으로 여는 클릭은 막지 않는다. */
+  function openAlertSettings(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    requestLeave(() => navigate('/settings/notifications', { state: settingsEntry(location) }));
+  }
   const pharmacy = useSession()?.pharmacy;
 
   return (
@@ -46,7 +56,7 @@ export function AppLayout() {
               알림음 {soundOn ? '켜짐' : '꺼짐'}
             </button>
             {/* 공용 PC에서 누가 팝업을 껐는지 모르고 이상 건을 놓치지 않도록, 꺼진 동안에는 모든 화면에 표시한다. */}
-            {!popupOn && <Link to="/settings/notifications" state={settingsEntry(location)} className="popup-off-link" data-testid="topbar-popup-off">팝업 알림 꺼짐</Link>}
+            {!popupOn && <Link to="/settings/notifications" onClick={openAlertSettings} className="popup-off-link" data-testid="topbar-popup-off">팝업 알림 꺼짐</Link>}
             <span className="unconfirmed-badge" aria-label={`미확인 ${unconfirmed}건`} data-testid="topbar-unconfirmed">
               미확인 <b>{unconfirmed}</b>건
             </span>

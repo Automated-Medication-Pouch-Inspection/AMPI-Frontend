@@ -33,6 +33,14 @@ const emit = () => listeners.forEach(listener => listener());
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const getState = () => state;
 
+// 같은 브라우저의 다른 탭에서 바꾼 설정도 바로 따라간다(storage 이벤트는 바꾼 탭에는 오지 않는다). key가 null이면 저장소 전체 삭제.
+window.addEventListener('storage', event => {
+  if (event.key !== null && event.key !== SOUND_KEY && event.key !== POPUP_KEY) return;
+  const popupOn = loadSwitch(POPUP_KEY);
+  state = { ...state, soundOn: loadSwitch(SOUND_KEY), popupOn, pending: popupOn ? state.pending : [] };
+  emit();
+});
+
 export function useAlerts() { return useSyncExternalStore(subscribe, getState, getState); }
 
 /**
