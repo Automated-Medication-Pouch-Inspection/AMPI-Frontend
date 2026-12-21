@@ -416,6 +416,42 @@ test.describe('접근성(axe)', () => {
     await expectNoNewViolations(page);
   });
 
+  test('통계: 일 단위 기본', async ({ page }) => {
+    await page.goto('/stats');
+    await expect(page.getByTestId('stats-status')).toHaveText(/검수 \d+건$/);
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 월 단위 날짜별 막대', async ({ page }) => {
+    await page.goto('/stats?unit=month&date=2026-11-10');
+    await expect(page.getByTestId('stats-bars').locator('li')).toHaveCount(25);
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 검수 기록 없음(비율 표시 안 함·내보내기 막음)', async ({ page }) => {
+    await page.goto('/stats?date=2026-10-01');
+    await expect(page.getByTestId('stats-rate-notice')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 불러오기 실패', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '통계 요청을 서버 오류로 실패시키기', true);
+    await page.evaluate(() => { history.pushState({}, '', '/stats'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByTestId('stats-error')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 내보내기 실패', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '내보내기를 서버 오류로 실패시키기', true);
+    await page.evaluate(() => { history.pushState({}, '', '/stats'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByTestId('stats-status')).toHaveText(/검수 \d+건$/);
+    await page.getByRole('button', { name: 'CSV 내보내기' }).click();
+    await expect(page.getByTestId('stats-export-error')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
   test('로그인 만료 창', async ({ page }) => {
     await page.goto('/history');
     await waitLoaded(page);
