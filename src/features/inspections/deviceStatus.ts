@@ -1,6 +1,6 @@
 import type { StatusTone } from '../../components/ui/StatusTag';
 import { componentLabels, componentStatusLabels, sessionStatusLabels } from './constants';
-import type { Device, DeviceComponent, SessionStatus } from './types';
+import type { Device, DeviceComponent, MaskingStatus, SessionStatus } from './types';
 
 export type Tone = 'ok' | 'info' | 'warn' | 'danger';
 
@@ -22,6 +22,13 @@ export function deviceStatusTag(device: Device): { tone: StatusTone; label: stri
   if (device.connection === 'offline') return { tone: 'danger', label: '검수 중단' };
   if (device.connection === 'connecting') return { tone: 'neutral', label: '연결 대기' };
   return { tone: sessionTones[device.session.status], label: sessionStatusLabels[device.session.status] };
+}
+
+/** 장비 마스킹 표시(V1-207·803). S-06과 S-10이 같은 기준을 쓴다. 알 수 없음도 차단으로 본다(fail closed, 계획 §3-3). */
+export function maskingView(status: MaskingStatus): { tone: StatusTone; label: string } {
+  if (status === 'ok') return { tone: 'ok', label: '작동' };
+  if (status === 'failed') return { tone: 'danger', label: '미작동' };
+  return { tone: 'danger', label: '확인 불가' };
 }
 
 /** 장비에서 상태가 정상이 아닌 구성 요소 설명. 예: "서버 통신 끊김" */
