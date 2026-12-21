@@ -5,6 +5,8 @@ import { setDevOptions } from './mockStore';
 import { MockMailLink } from './DevAuthPanel';
 import { expireMockInvites } from './mockAccounts';
 import { getMockDevicesFail, setMockDevicesFail, subscribeMockDevices } from './mockDevices';
+import { DEMO_EXPIRES_ON, getSettingsDevOptions, setSettingsDevOptions, subscribeMockSettings } from './mockSettings';
+import { getStatsDevOptions, setStatsDevOptions, subscribeMockStats } from './mockStats';
 import { expireMockSession, getMockAuthSnapshot, setAuthDevOptions, subscribeMockAuth } from './mockAuth';
 import { getIdleConfig, setIdleConfig, subscribeIdleConfig } from '../features/auth/idleConfig';
 import { captureOnDevice, judgeAsOtherPharmacist, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, useMockServer } from './mockRealtime';
@@ -27,6 +29,8 @@ export function DevMockPanel() {
   const idle = useSyncExternalStore(subscribeIdleConfig, getIdleConfig, getIdleConfig);
   const auth = useSyncExternalStore(subscribeMockAuth, getMockAuthSnapshot, getMockAuthSnapshot);
   const failDevices = useSyncExternalStore(subscribeMockDevices, getMockDevicesFail, getMockDevicesFail);
+  const settings = useSyncExternalStore(subscribeMockSettings, getSettingsDevOptions, getSettingsDevOptions);
+  const stats = useSyncExternalStore(subscribeMockStats, getStatsDevOptions, getStatsDevOptions);
   return (
     <details className="dev-panel">
       <summary>개발용 시연 설정</summary>
@@ -80,6 +84,31 @@ export function DevMockPanel() {
 
         <h3 className="dev-subtitle">장비 정보(가상)</h3>
         <Checkbox checked={failDevices} onChange={event => setMockDevicesFail(event.target.checked)}>장비 정보 요청을 서버 오류로 실패시키기</Checkbox>
+
+        <h3 className="dev-subtitle">통계(가상)</h3>
+        <Checkbox checked={stats.failStats} onChange={event => setStatsDevOptions({ failStats: event.target.checked })}>통계 요청을 서버 오류로 실패시키기</Checkbox>
+        <Checkbox checked={stats.failExport} onChange={event => setStatsDevOptions({ failExport: event.target.checked })}>내보내기를 서버 오류로 실패시키기</Checkbox>
+        <label className="dev-row">
+          통계 응답 지연(ms)
+          <InputNumber min={0} max={10000} step={100} value={stats.delayMs} onChange={value => setStatsDevOptions({ delayMs: value ?? 0 })} aria-label="통계 응답 지연(밀리초)" />
+        </label>
+
+        <h3 className="dev-subtitle">설정·구독(가상)</h3>
+        <Checkbox checked={settings.failPrivacy} onChange={event => setSettingsDevOptions({ failPrivacy: event.target.checked })}>보관 기간 요청을 서버 오류로 실패시키기</Checkbox>
+        <Checkbox checked={settings.failSubscription} onChange={event => setSettingsDevOptions({ failSubscription: event.target.checked })}>구독 요청을 서버 오류로 실패시키기</Checkbox>
+        <Checkbox checked={settings.retentionDays !== null} onChange={event => setSettingsDevOptions({ retentionDays: event.target.checked ? 90 : null })}>보관 기간을 90일로 받기(화면 확인용 값)</Checkbox>
+        <Checkbox checked={settings.planName !== null} onChange={event => setSettingsDevOptions({ planName: event.target.checked ? 'Standard' : null })}>요금제 이름을 Standard로 받기(화면 확인용 값)</Checkbox>
+        <label className="dev-row">
+          라이선스 만료일
+          <select aria-label="라이선스 만료일" value={settings.expiresOn ?? ''} onChange={event => setSettingsDevOptions({ expiresOn: event.target.value || null })}>
+            <option value={DEMO_EXPIRES_ON}>36일 남음(기본)</option>
+            <option value="2026-12-25">30일 남음</option>
+            <option value="2026-11-25">오늘까지</option>
+            <option value="2026-11-24">1일 지남</option>
+            <option value="">정보 없음</option>
+          </select>
+        </label>
+        <p className="muted small">설정·구독 값은 화면에 다시 들어가면 반영됩니다.</p>
 
         <h3 className="dev-subtitle">실시간 이벤트(가상)</h3>
         <label className="dev-row">

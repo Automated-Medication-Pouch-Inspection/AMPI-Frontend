@@ -318,6 +318,17 @@ test.describe('접근성(axe)', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('관리약사만 계정을 관리할 수 있습니다');
       await expectNoNewViolations(page);
     });
+
+    test('구독 권한 없음(403)', async ({ page }) => {
+      await page.goto('/login');
+      await page.getByLabel('이메일').fill('choi@medilux.test');
+      await page.getByLabel('비밀번호', { exact: true }).fill('medilux123');
+      await page.getByRole('button', { name: '로그인', exact: true }).click();
+      await expect(page).toHaveURL(/\/live$/);
+      await page.evaluate(() => { history.pushState({}, '', '/settings/subscription'); dispatchEvent(new PopStateEvent('popstate')); });
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('관리약사만 구독 정보를 볼 수 있습니다');
+      await expectNoNewViolations(page);
+    });
   });
 
   // 4-4단계: 장비 상태(S-06)
@@ -358,6 +369,86 @@ test.describe('접근성(axe)', () => {
   test('없는 장비', async ({ page }) => {
     await page.goto('/devices/device-9');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('장비를 찾을 수 없습니다');
+    await expectNoNewViolations(page);
+  });
+
+  // 5-1단계: 설정(S-10·S-12)
+  test('알림 및 개인정보 기본', async ({ page }) => {
+    await page.goto('/settings/notifications');
+    await expect(page.getByTestId('retention-value')).toHaveText('정책 확정 후 제공');
+    await expectNoNewViolations(page);
+  });
+
+  test('알림 및 개인정보: 알림 모두 끔·마스킹 미작동·보관 기간 실패', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '보관 기간 요청을 서버 오류로 실패시키기', true);
+    await setDevCheckbox(page, '1호기 마스킹 실패', true);
+    await page.evaluate(() => { history.pushState({}, '', '/settings/notifications'); dispatchEvent(new PopStateEvent('popstate')); });
+    await page.getByRole('switch', { name: '팝업 알림' }).click();
+    await page.locator('#main-content').getByRole('switch', { name: '알림음' }).click();
+    await expect(page.getByTestId('topbar-popup-off')).toBeVisible();
+    await expect(page.getByTestId('retention-error')).toBeVisible();
+    await expect(page.getByTestId('masking-summary')).toHaveText('1대 확인 필요');
+    await expect(page.locator('.ant-switch-loading, .ant-wave')).toHaveCount(0);
+    await expectNoNewViolations(page);
+  });
+
+  test('구독 및 라이선스 기본', async ({ page }) => {
+    await page.goto('/settings/subscription');
+    await expect(page.getByTestId('subscription-list')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('구독 및 라이선스: 만료', async ({ page }) => {
+    await page.goto('/live');
+    await openDevPanel(page);
+    await page.getByLabel('라이선스 만료일').selectOption({ label: '1일 지남' });
+    await page.evaluate(() => { history.pushState({}, '', '/settings/subscription'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByTestId('license-notice')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('구독 정보 불러오기 실패', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '구독 요청을 서버 오류로 실패시키기', true);
+    await page.evaluate(() => { history.pushState({}, '', '/settings/subscription'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByTestId('subscription-error')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 일 단위 기본', async ({ page }) => {
+    await page.goto('/stats');
+    await expect(page.getByTestId('stats-status')).toHaveText(/검수 \d+건$/);
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 월 단위 날짜별 막대', async ({ page }) => {
+    await page.goto('/stats?unit=month&date=2026-11-10');
+    await expect(page.getByTestId('stats-bars').locator('li')).toHaveCount(25);
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 검수 기록 없음(비율 표시 안 함·내보내기 막음)', async ({ page }) => {
+    await page.goto('/stats?date=2026-10-01');
+    await expect(page.getByTestId('stats-rate-notice')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 불러오기 실패', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '통계 요청을 서버 오류로 실패시키기', true);
+    await page.evaluate(() => { history.pushState({}, '', '/stats'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByTestId('stats-error')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  test('통계: 내보내기 실패', async ({ page }) => {
+    await page.goto('/live');
+    await setDevCheckbox(page, '내보내기를 서버 오류로 실패시키기', true);
+    await page.evaluate(() => { history.pushState({}, '', '/stats'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByTestId('stats-status')).toHaveText(/검수 \d+건$/);
+    await page.getByRole('button', { name: 'CSV 내보내기' }).click();
+    await expect(page.getByTestId('stats-export-error')).toBeVisible();
     await expectNoNewViolations(page);
   });
 

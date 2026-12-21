@@ -1,5 +1,7 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
-import { navigation, upcomingNavigation } from '../../constants/navigation';
+import type { MouseEvent } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { navigation } from '../../constants/navigation';
+import { requestLeave } from '../ui/leaveGuard';
 import { DemoNotice } from '../ui/DemoNotice';
 import { ConnectionBanner } from '../ui/ConnectionBanner';
 import { FlashNotice } from '../ui/FlashNotice';
@@ -11,13 +13,23 @@ import { summarizeDevices } from '../../features/inspections/deviceStatus';
 import { useDevices, useUnconfirmedCount } from '../../features/inspections/useInspectionStore';
 import { DevMockPanel } from '../../mocks/DevMockPanel';
 import { UserMenu } from '../../features/auth/components/UserMenu';
+import { settingsEntry } from '../../features/settings/settingsEntry';
 import { useSession } from '../../features/auth/sessionStore';
 
 export function AppLayout() {
   useRealtimeSync();
   const unconfirmed = useUnconfirmedCount();
   const summary = summarizeDevices(useDevices());
-  const { soundOn } = useAlerts();
+  const { soundOn, popupOn } = useAlerts();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  /** 저장하지 않은 판정이 있으면 S-04의 확인 창을 거친다. 새 탭으로 여는 클릭은 막지 않는다. */
+  function openAlertSettings(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    requestLeave(() => navigate('/settings/notifications', { state: settingsEntry(location) }));
+  }
   const pharmacy = useSession()?.pharmacy;
 
   return (
@@ -43,6 +55,8 @@ export function AppLayout() {
             >
               알림음 {soundOn ? '켜짐' : '꺼짐'}
             </button>
+            {/* 공용 PC에서 누가 팝업을 껐는지 모르고 이상 건을 놓치지 않도록, 꺼진 동안에는 모든 화면에 표시한다. */}
+            {!popupOn && <Link to="/settings/notifications" onClick={openAlertSettings} className="popup-off-link" data-testid="topbar-popup-off">팝업 알림 꺼짐</Link>}
             <span className="unconfirmed-badge" aria-label={`미확인 ${unconfirmed}건`} data-testid="topbar-unconfirmed">
               미확인 <b>{unconfirmed}</b>건
             </span>
@@ -51,9 +65,6 @@ export function AppLayout() {
         </div>
         <nav className="topnav" aria-label="주 메뉴">
           {navigation.map(item => <NavLink key={item.path} to={item.path}>{item.label}</NavLink>)}
-          {upcomingNavigation.map(label => (
-            <span key={label} className="nav-placeholder" aria-disabled="true" title="이후 단계에서 제공">{label}</span>
-          ))}
         </nav>
       </header>
       <ConnectionBanner />

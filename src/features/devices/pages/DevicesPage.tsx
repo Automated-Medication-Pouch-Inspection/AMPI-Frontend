@@ -1,17 +1,17 @@
 import { Alert, Button, Table } from 'antd';
 import { Link } from 'react-router-dom';
 import { StatusTag } from '../../../components/ui/StatusTag';
+import { useApiData } from '../../../hooks/useApiData';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { formatTime } from '../../../utils/formatDate';
 import { useSession } from '../../auth/sessionStore';
 import { componentLabels, componentStatusLabels } from '../../inspections/constants';
-import { componentOrder, deviceStatusTag } from '../../inspections/deviceStatus';
+import { componentOrder, deviceStatusTag, maskingView } from '../../inspections/deviceStatus';
 import type { Device } from '../../inspections/types';
 import { selectDeviceTimeline, useInspectionStore } from '../../inspections/useInspectionStore';
 import { fetchDevices } from '../api';
 import { MaskingAlert } from '../components/MaskingAlert';
-import { availabilityText, componentTones, lastCapture, loadFailureMessage, maskingView } from '../deviceRules';
-import { useDeviceInfo } from '../useDeviceInfo';
+import { availabilityText, componentTones, lastCapture, loadFailureMessage } from '../deviceRules';
 
 // S-06 장비 목록(V1-201~207). 연결·구성 요소·세션·마스킹 상태는 실시간 저장소에서, 버전·마지막 촬영은 장비 정보 API에서 받는다.
 // 장비 정보 요청이 실패해도 상태 표시는 계속한다.
@@ -19,7 +19,7 @@ export function DevicesPage() {
   usePageTitle('장비 상태');
   const pharmacyName = useSession()?.pharmacy?.name;
   const { devices, inspections } = useInspectionStore();
-  const { state, reload } = useDeviceInfo(fetchDevices);
+  const { state, reload } = useApiData(fetchDevices);
   const infoOf = (id: string) => state.status === 'ready' ? state.data.find(info => info.id === id) : undefined;
   const count = (connection: Device['connection']) => devices.filter(device => device.connection === connection).length;
 
