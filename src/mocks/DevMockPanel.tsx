@@ -6,6 +6,7 @@ import { MockMailLink } from './DevAuthPanel';
 import { expireMockInvites } from './mockAccounts';
 import { getMockDevicesFail, setMockDevicesFail, subscribeMockDevices } from './mockDevices';
 import { DEMO_EXPIRES_ON, getSettingsDevOptions, setSettingsDevOptions, subscribeMockSettings } from './mockSettings';
+import { getStatsDevOptions, setStatsDevOptions, subscribeMockStats } from './mockStats';
 import { expireMockSession, getMockAuthSnapshot, setAuthDevOptions, subscribeMockAuth } from './mockAuth';
 import { getIdleConfig, setIdleConfig, subscribeIdleConfig } from '../features/auth/idleConfig';
 import { captureOnDevice, judgeAsOtherPharmacist, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, useMockServer } from './mockRealtime';
@@ -29,6 +30,7 @@ export function DevMockPanel() {
   const auth = useSyncExternalStore(subscribeMockAuth, getMockAuthSnapshot, getMockAuthSnapshot);
   const failDevices = useSyncExternalStore(subscribeMockDevices, getMockDevicesFail, getMockDevicesFail);
   const settings = useSyncExternalStore(subscribeMockSettings, getSettingsDevOptions, getSettingsDevOptions);
+  const stats = useSyncExternalStore(subscribeMockStats, getStatsDevOptions, getStatsDevOptions);
   return (
     <details className="dev-panel">
       <summary>개발용 시연 설정</summary>
@@ -82,6 +84,14 @@ export function DevMockPanel() {
 
         <h3 className="dev-subtitle">장비 정보(가상)</h3>
         <Checkbox checked={failDevices} onChange={event => setMockDevicesFail(event.target.checked)}>장비 정보 요청을 서버 오류로 실패시키기</Checkbox>
+
+        <h3 className="dev-subtitle">통계(가상)</h3>
+        <Checkbox checked={stats.failStats} onChange={event => setStatsDevOptions({ failStats: event.target.checked })}>통계 요청을 서버 오류로 실패시키기</Checkbox>
+        <Checkbox checked={stats.failExport} onChange={event => setStatsDevOptions({ failExport: event.target.checked })}>내보내기를 서버 오류로 실패시키기</Checkbox>
+        <label className="dev-row">
+          통계 응답 지연(ms)
+          <InputNumber min={0} max={10000} step={100} value={stats.delayMs} onChange={value => setStatsDevOptions({ delayMs: value ?? 0 })} aria-label="통계 응답 지연(밀리초)" />
+        </label>
 
         <h3 className="dev-subtitle">설정·구독(가상)</h3>
         <Checkbox checked={settings.failPrivacy} onChange={event => setSettingsDevOptions({ failPrivacy: event.target.checked })}>보관 기간 요청을 서버 오류로 실패시키기</Checkbox>

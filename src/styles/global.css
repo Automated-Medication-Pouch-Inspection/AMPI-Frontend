@@ -44,10 +44,9 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .user-menu-info span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .idle-countdown { font-variant-numeric: tabular-nums; }
 .topnav { display: flex; gap: 24px; }
-.topnav a, .nav-placeholder { display: inline-flex; align-items: center; min-height: 48px; padding: 0 2px; white-space: nowrap; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
+.topnav a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 2px; white-space: nowrap; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
 .topnav a:hover { color: var(--text); }
 .topnav a.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 700; }
-.nav-placeholder { opacity: .5; cursor: not-allowed; }
 
 /* 배너·안내 */
 .connection-region:empty, .flash-region:empty { display: none; }
@@ -358,3 +357,26 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .popup-off-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--warn-border); border-radius: 16px; background: var(--warn-bg); color: var(--warn); font-weight: 600; text-decoration: none; }
 .popup-off-link:hover { text-decoration: underline; }
 @media (max-width: 900px) { .settings-grid { grid-template-columns: 1fr; } }
+
+/* S-11 통계 */
+.stats-controls { display: flex; align-items: flex-end; gap: 16px 24px; flex-wrap: wrap; }
+.stats-control { display: grid; gap: 6px; }
+.stats-control .field-label { font-weight: 600; }
+.stats-date { width: 200px; }
+.stats-export { display: grid; gap: 6px; margin-inline-start: auto; justify-items: end; }
+.stats-export-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.stats-export p { margin: 0; }
+.stats-export-error { justify-self: stretch; }
+.stats-range { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.stats-range p { margin: 0; }
+.metric-value small { margin-inline-start: 2px; font-size: 16px; color: var(--muted); }
+.stats-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.stats-bars.date { gap: 8px; }
+.stats-bars li { display: grid; grid-template-columns: 120px minmax(0, 1fr) 72px; align-items: center; gap: 12px; }
+.stats-bar-label { color: var(--muted); font-size: 13px; }
+.stats-bar-track { height: 16px; background: var(--background); border-radius: 4px; overflow: hidden; }
+.stats-bars.date .stats-bar-track { height: 12px; }
+.stats-bar { display: block; height: 100%; background: var(--primary); border-radius: 4px; }
+.stats-bar-value { font-weight: 700; }
+.stats-notice p { margin: 4px 0 0; }
+@media (max-width: 900px) { .stats-export { margin-inline-start: 0; justify-items: start; } }
