@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { navigation, upcomingNavigation } from '../../constants/navigation';
+import { navigation } from '../../constants/navigation';
 import { requestLeave } from '../ui/leaveGuard';
 import { DemoNotice } from '../ui/DemoNotice';
 import { ConnectionBanner } from '../ui/ConnectionBanner';
@@ -65,9 +65,6 @@ export function AppLayout() {
         </div>
         <nav className="topnav" aria-label="주 메뉴">
           {navigation.map(item => <NavLink key={item.path} to={item.path}>{item.label}</NavLink>)}
-          {upcomingNavigation.map(label => (
-            <span key={label} className="nav-placeholder" aria-disabled="true" title="이후 단계에서 제공">{label}</span>
-          ))}
         </nav>
       </header>
       <ConnectionBanner />

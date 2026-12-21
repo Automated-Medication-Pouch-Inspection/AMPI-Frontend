@@ -16,6 +16,7 @@ import { DeviceDetailPage } from '../features/devices/pages/DeviceDetailPage';
 import { SettingsLayout } from '../features/settings/components/SettingsLayout';
 import { NotificationSettingsPage } from '../features/settings/pages/NotificationSettingsPage';
 import { SubscriptionPage } from '../features/settings/pages/SubscriptionPage';
+import { StatsPage } from '../features/stats/pages/StatsPage';
 import { NotFoundPage } from './NotFoundPage';
 
 // 로그인 전 화면(S-01·S-01R) → 로그인 필요(S-02) → 약국 선택 필요(업무 화면) 순서로 감싼다.
@@ -40,6 +41,7 @@ export function App() {
             <Route path="inspections/:id" element={<JudgmentPage />} />
             <Route path="devices" element={<DevicesPage />} />
             <Route path="devices/:id" element={<DeviceDetailPage />} />
+            <Route path="stats" element={<StatsPage />} />
             <Route path="accounts" element={<AccountsPage />} />
             <Route path="settings" element={<SettingsLayout />}>
               <Route index element={<Navigate to="/settings/notifications" replace />} />
