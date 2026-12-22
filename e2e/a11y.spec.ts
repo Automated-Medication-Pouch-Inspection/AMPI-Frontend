@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { chooseDecision, expect, openDevPanel, openUserMenu, pick, setDevCheckbox, test, waitLoaded } from './fixtures';
+import { chooseDecision, expect, OPERATOR_SESSION, openDevPanel, openUserMenu, pick, setDevCheckbox, test, waitLoaded } from './fixtures';
 
 // axe-core 자동 접근성 검사(WCAG 2.2 AA + best-practice).
 // 아래 알려진 항목만 통과시킨다. 새로 생긴 위반은 실패로 본다.
@@ -449,6 +449,52 @@ test.describe('접근성(axe)', () => {
     await expect(page.getByTestId('stats-status')).toHaveText(/검수 \d+건$/);
     await page.getByRole('button', { name: 'CSV 내보내기' }).click();
     await expect(page.getByTestId('stats-export-error')).toBeVisible();
+    await expectNoNewViolations(page);
+  });
+
+  // 6단계: 운영자 콘솔(S-13)
+  test.describe('운영자', () => {
+    test.use({ session: OPERATOR_SESSION });
+
+    test('콘솔 메인', async ({ page }) => {
+      await page.goto('/admin');
+      await expect(page.getByTestId('admin-result')).toHaveText('24대');
+      await expectNoNewViolations(page);
+    });
+
+    test('콘솔: 조건에 맞는 장비 없음', async ({ page }) => {
+      await page.goto('/admin?status=connecting');
+      await expect(page.getByText('조건에 맞는 장비가 없습니다.')).toBeVisible();
+      await expectNoNewViolations(page);
+    });
+
+    test('원격 점검(검수 중단)', async ({ page }) => {
+      await page.goto('/admin/devices/ph-lux-2');
+      await expect(page.getByTestId('admin-device-reason')).toContainText('Edge PC 끊김');
+      await expectNoNewViolations(page);
+    });
+
+    test('콘솔: 새로고침 실패와 첫 불러오기 실패', async ({ page }) => {
+      await page.goto('/admin');
+      await expect(page.getByTestId('admin-result')).toHaveText('24대');
+      await setDevCheckbox(page, '전체 약국 장비 요청을 서버 오류로 실패시키기', true);
+      await page.getByRole('button', { name: '새로고침' }).click();
+      await expect(page.getByTestId('admin-stale')).toBeVisible();
+      await expectNoNewViolations(page);
+      // 로그인 화면을 거쳐 돌아오면 콘솔을 처음부터 불러온다(시연 설정은 유지).
+      await openUserMenu(page);
+      await page.getByRole('menuitem', { name: '로그아웃' }).click();
+      await page.getByLabel('이메일').fill('oper@medilux.test');
+      await page.getByLabel('비밀번호', { exact: true }).fill('medilux123');
+      await page.getByRole('button', { name: '로그인', exact: true }).click();
+      await expect(page.getByTestId('admin-error')).toBeVisible();
+      await expectNoNewViolations(page);
+    });
+  });
+
+  test('운영자 콘솔 권한 없음(403)', async ({ page }) => {
+    await page.goto('/admin');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('운영자만 운영자 콘솔을 볼 수 있습니다');
     await expectNoNewViolations(page);
   });
 
