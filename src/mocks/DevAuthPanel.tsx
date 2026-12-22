@@ -20,7 +20,7 @@ export function DevAuthPanel() {
         <p className="muted small">시연 계정(테스트 값, 비밀번호 공통 <code translate="no">{DEMO_PASSWORD}</code>)</p>
         <ul className="dev-accounts">
           {demoAccounts().map(account => (
-            <li key={account.email}><code translate="no">{account.email}</code> · {account.name} · {account.inactive ? '비활성 계정' : `소속 약국 ${account.pharmacyCount}곳`}</li>
+            <li key={account.email}><code translate="no">{account.email}</code> · {account.name} · {account.operator ? '운영자' : account.inactive ? '비활성 계정' : `소속 약국 ${account.pharmacyCount}곳`}</li>
           ))}
         </ul>
         <p className="muted small">같은 이메일로 5번 틀리면 가상 서버가 429(시도 제한)를 돌려줍니다. 새로고침하면 초기화됩니다.</p>

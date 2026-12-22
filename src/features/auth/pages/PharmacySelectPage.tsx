@@ -4,7 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { selectPharmacy } from '../api';
-import { safeReturnPath } from '../authRules';
+import { OPERATOR_HOME, safeReturnPath } from '../authRules';
 import { setSession, useSession } from '../sessionStore';
 import { useSignOut, type LoginState } from '../useSignOut';
 
@@ -24,6 +24,8 @@ export function PharmacySelectPage() {
   const errorRef = useRef<HTMLDivElement>(null);
 
   if (!session) return null;
+  // 운영자는 약국에 소속되지 않으므로 고를 약국이 없다.
+  if (session.user.role === 'operator') return <Navigate to={OPERATOR_HOME} replace />;
   // 약국이 한 곳뿐이면 고를 것이 없다.
   if (session.pharmacies.length === 1 && session.pharmacy) return <Navigate to={returnPath} replace />;
 

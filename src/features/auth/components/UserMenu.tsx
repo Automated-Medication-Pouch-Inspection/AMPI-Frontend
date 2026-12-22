@@ -9,6 +9,7 @@ import { useSession } from '../sessionStore';
 import { useSignOut, type LoginState } from '../useSignOut';
 
 // 상단바 사용자 메뉴(V1-604): 사용자 정보, 약국 변경(소속이 여러 곳일 때), 계정 관리(관리약사), 설정, 로그아웃.
+// 운영자(S-13)는 약국 화면을 쓰지 않으므로 로그아웃만 보인다.
 // 저장하지 않은 판정이 있으면 이동 전에 S-04의 확인 창을 거친다(leaveGuard).
 export function UserMenu() {
   const session = useSession();
@@ -18,6 +19,7 @@ export function UserMenu() {
   const [open, setOpen] = useState(false);
   if (!session) return null;
   const { user, pharmacy, pharmacies } = session;
+  const operator = user.role === 'operator';
 
   const items: MenuProps['items'] = [
     {
@@ -27,7 +29,7 @@ export function UserMenu() {
         <div className="user-menu-info" data-testid="user-menu-info">
           <strong>{user.name}</strong>
           <span>{user.email}</span>
-          <span>{roleLabel(user.role)} · {pharmacy?.name}</span>
+          <span>{roleLabel(user.role)} · {operator ? '전체 약국' : pharmacy?.name}</span>
         </div>
       ),
     },
@@ -36,7 +38,7 @@ export function UserMenu() {
     // 계정 관리(S-09) 진입. 관리약사에게만 보인다(회의 안건 26 임시값). 권한은 서버가 다시 검사한다(403).
     ...(user.role === 'manager' ? [{ key: 'accounts', label: '계정 관리' }] : []),
     // 설정(S-10·S-12) 진입(D-012). 모든 약사에게 보인다(D-013).
-    { key: 'settings', label: '설정' },
+    ...(operator ? [] : [{ key: 'settings', label: '설정' }]),
     { key: 'logout', label: '로그아웃' },
   ];
 
