@@ -1,6 +1,7 @@
 import { Button, Result, Spin } from 'antd';
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { OPERATOR_HOME } from '../authRules';
 import { loadSession, useAuth } from '../sessionStore';
 import type { LoginState } from '../useSignOut';
 import { IdleLogout } from './IdleLogout';
@@ -55,11 +56,12 @@ export function RequireAuth() {
   );
 }
 
-/** 약국을 고르지 않았으면 약국 선택(S-02)으로. */
+/** 약국을 고르지 않았으면 약국 선택(S-02)으로. 약국 화면을 쓰지 않는 운영자는 운영자 콘솔(S-13)로. */
 export function RequirePharmacy() {
   const auth = useAuth();
   const location = useLocation();
   if (auth.status !== 'authenticated') return null;
+  if (auth.session.user.role === 'operator') return <Navigate to={OPERATOR_HOME} replace />;
   if (!auth.session.pharmacy) return <Navigate to="/select-pharmacy" replace state={{ from: currentPath(location) } satisfies LoginState} />;
   return <Outlet />;
 }

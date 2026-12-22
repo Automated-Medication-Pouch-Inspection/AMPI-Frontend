@@ -380,3 +380,10 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .stats-bar-value { font-weight: 700; }
 .stats-notice p { margin: 4px 0 0; }
 @media (max-width: 900px) { .stats-export { margin-inline-start: 0; justify-items: start; } }
+
+/* S-13 운영자 콘솔 */
+.admin-refresh { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.admin-refresh p, .admin-lead { margin: 0; }
+.admin-filters { margin-bottom: 16px; }
+.admin-filters .field.inline { width: 220px; }
+.info-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }

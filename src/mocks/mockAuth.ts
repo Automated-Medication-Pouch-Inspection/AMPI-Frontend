@@ -13,7 +13,7 @@ export const DEMO_PASSWORD = 'medilux123';
 
 /** 약국 소속. 역할·상태는 약국마다 따로 둔다(계정 관리 S-09는 선택한 약국 기준, 회의 안건 27). */
 export interface MockMembership { role: UserRole; status: 'active' | 'inactive' }
-export interface MockAccount { id: string; name: string; email: string; password: string; memberships: Record<string, MockMembership> }
+export interface MockAccount { id: string; name: string; email: string; password: string; memberships: Record<string, MockMembership>; /** 운영자(S-13). 약국에 소속되지 않는다. */ operator?: boolean }
 
 export const pharmacies: Pharmacy[] = [
   { id: 'ph-medi', name: '메디약국' },
@@ -33,6 +33,8 @@ export const accounts: MockAccount[] = [
   { id: 'u-park', name: '박약사', email: 'park@medilux.test', password: DEMO_PASSWORD, memberships: { 'ph-medi': active('pharmacist') } },
   // 비활성화된 계정 → 로그인하면 "비활성화된 계정" 안내(403)
   { id: 'u-lee', name: '이약사', email: 'lee@medilux.test', password: DEMO_PASSWORD, memberships: { 'ph-medi': { role: 'pharmacist', status: 'inactive' } } },
+  // 운영자 → 약국 선택 없이 운영자 콘솔(S-13)로 간다
+  { id: 'u-oper', name: '김운영', email: 'oper@medilux.test', password: DEMO_PASSWORD, memberships: {}, operator: true },
 ];
 
 /** 활성 소속 약국 ID. 비활성 소속은 로그인·약국 선택에서 빠진다. */
@@ -45,6 +47,7 @@ export function demoAccounts() {
   return accounts.map(account => ({
     email: account.email,
     name: account.name,
+    operator: Boolean(account.operator),
     pharmacyCount: activePharmacyIds(account).length,
     inactive: Object.keys(account.memberships).length > 0 && activePharmacyIds(account).length === 0,
   }));
@@ -117,7 +120,7 @@ function toSession(account: MockAccount, pharmacyId: string | null): Session {
   const ids = activePharmacyIds(account);
   const mine = pharmacies.filter(pharmacy => ids.includes(pharmacy.id));
   const { id, name, email } = account;
-  return { user: { id, name, email, role: roleIn(account, pharmacyId) }, pharmacies: mine, pharmacy: mine.find(pharmacy => pharmacy.id === pharmacyId) ?? null };
+  return { user: { id, name, email, role: account.operator ? 'operator' : roleIn(account, pharmacyId) }, pharmacies: mine, pharmacy: mine.find(pharmacy => pharmacy.id === pharmacyId) ?? null };
 }
 
 function currentAccount() {
@@ -147,6 +150,13 @@ export function requireMockUser(): SessionUser {
   if (!current) throw new ApiError('unauthorized', 401);
   if (!current.stored.pharmacyId) throw new ApiError('forbidden', 403);
   return toSession(current.account, current.stored.pharmacyId).user;
+}
+
+/** 운영자 콘솔 가상 API가 쓰는 서버 쪽 권한 검사. 운영자가 아니면 403. */
+export function requireMockOperator() {
+  const current = currentAccount();
+  if (!current) throw new ApiError('unauthorized', 401);
+  if (!current.account.operator) throw new ApiError('forbidden', 403);
 }
 
 /** 개발용: 서버 쪽 세션을 만료시킨다. 다음 요청부터 401이 된다. */
