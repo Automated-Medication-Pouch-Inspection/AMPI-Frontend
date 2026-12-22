@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { RealtimeEvent, RealtimeEventBody, RealtimeHandlers } from '../features/inspections/realtimeEvents';
 import type { AiResult, ComponentStatus, DeviceComponent, DeviceComponents, MaskingStatus, SessionStatus } from '../features/inspections/types';
 import { buildCapture, demoDevices, demoInspections, demoNow, toKstIso } from './inspections';
-import { findServerInspection, otherPharmacistJudgment, withJudgment } from './mockStore';
+import { connectionOf, findServerInspection, otherPharmacistJudgment, withJudgment } from './mockStore';
 
 // 가상 실시간 이벤트 소스(개발 전용). 서버가 보낼 이벤트를 흉내 낸다.
 // - 지연: 이벤트는 eventDelayMs 뒤에 전달된다.
@@ -16,6 +16,8 @@ interface ServerDevice {
   components: DeviceComponents;
   session: { status: SessionStatus; sessionNo: string };
   masking: MaskingStatus;
+  /** 검수가 중단된 시각(구성 요소 끊김). 연결돼 있으면 null. */
+  offlineSince: string | null;
   nextSeq: number;
 }
 
@@ -35,6 +37,7 @@ function initialDevices(): Record<DeviceId, ServerDevice> {
       components: { ...device.components },
       session: { status: device.session.status, sessionNo: device.session.sessionNo },
       masking: device.maskingStatus,
+      offlineSince: device.offlineSince,
       nextSeq: Math.max(...seqs) + 1,
     };
   }
@@ -50,6 +53,8 @@ const serverListeners = new Set<() => void>();
 function emitServer() { serverListeners.forEach(listener => listener()); }
 function subscribeServer(listener: () => void) { serverListeners.add(listener); return () => { serverListeners.delete(listener); }; }
 const getServer = () => server;
+/** 운영자 콘솔 가상 서버가 읽는 장비의 현재 상태. */
+export function getMockServerDevice(deviceId: DeviceId) { return server.devices[deviceId]; }
 
 /** 개발용 패널이 가상 서버의 실제 상태(화면에 전달되기 전 값)를 볼 때 쓴다. */
 export function useMockServer() { return useSyncExternalStore(subscribeServer, getServer, getServer); }
@@ -63,6 +68,8 @@ function patchDevice(deviceId: DeviceId, patch: Partial<ServerDevice>) {
 
 interface Connection { handlers: RealtimeHandlers; delivered: number }
 let connection: Connection | null = null;
+/** 화면 저장소까지 전달한 마지막 순서 번호. 연결이 없던 동안(운영자 콘솔·로그인 화면)의 이벤트를 다음 연결에서 이어서 보낸다. */
+let deliveredSeq = 0;
 
 function pump(upTo: number) {
   const current = connection;
@@ -70,6 +77,7 @@ function pump(upTo: number) {
   for (const event of log) {
     if (event.seq <= current.delivered || event.seq > upTo) continue;
     current.delivered = event.seq;
+    deliveredSeq = event.seq;
     current.handlers.onEvent(event);
   }
 }
@@ -82,9 +90,11 @@ function publish(body: RealtimeEventBody) {
 }
 
 export function connectMockRealtime(handlers: RealtimeHandlers) {
-  // 연결 시점까지의 상태는 초기 데이터(스냅샷)에 들어 있다고 보고 그 다음 이벤트부터 받는다.
-  const current: Connection = { handlers, delivered: server.publishedSeq };
+  // 화면 저장소가 이미 받은 이벤트 다음부터 받는다. 연결이 없던 동안 쌓인 것은 바로 이어서 보낸다.
+  const current: Connection = { handlers, delivered: deliveredSeq };
   connection = current;
+  const upTo = server.publishedSeq;
+  if (upTo > deliveredSeq) setTimeout(() => pump(upTo), server.eventDelayMs);
   const onOffline = () => handlers.onLinkStatus('reconnecting');
   const onOnline = () => {
     // 재연결에도 지연이 있다고 가정한다. 그동안 놓친 이벤트를 순서대로 다시 받는다.
@@ -111,7 +121,9 @@ export function setEventDelay(ms: number) { patchServer({ eventDelayMs: Math.max
 export function setComponentStatus(deviceId: DeviceId, component: DeviceComponent, status: ComponentStatus) {
   const device = server.devices[deviceId];
   if (device.components[component] === status) return;
-  patchDevice(deviceId, { components: { ...device.components, [component]: status } });
+  const components = { ...device.components, [component]: status };
+  const offlineSince = connectionOf(components) === 'offline' ? device.offlineSince ?? toKstIso(demoNow()) : null;
+  patchDevice(deviceId, { components, offlineSince });
   publish({ type: 'device.status', deviceId, components: { [component]: status } });
 }
 
