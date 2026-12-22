@@ -16,6 +16,9 @@ import { DeviceDetailPage } from '../features/devices/pages/DeviceDetailPage';
 import { SettingsLayout } from '../features/settings/components/SettingsLayout';
 import { NotificationSettingsPage } from '../features/settings/pages/NotificationSettingsPage';
 import { SubscriptionPage } from '../features/settings/pages/SubscriptionPage';
+import { AdminLayout } from '../features/admin/components/AdminLayout';
+import { AdminDevicePage } from '../features/admin/pages/AdminDevicePage';
+import { AdminPage } from '../features/admin/pages/AdminPage';
 import { StatsPage } from '../features/stats/pages/StatsPage';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -32,6 +35,12 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AuthLayout />}>
           <Route path="select-pharmacy" element={<PharmacySelectPage />} />
+        </Route>
+        {/* 운영자 콘솔(S-13). 약국 선택이 필요 없다. 운영자인지는 서버가 검사한다(403). */}
+        <Route path="admin" element={<AdminLayout />}>
+          <Route index element={<AdminPage />} />
+          <Route path="devices/:id" element={<AdminDevicePage />} />
+          <Route path="*" element={<NotFoundPage home={{ to: '/admin', label: '운영자 콘솔' }} />} />
         </Route>
         <Route element={<RequirePharmacy />}>
           <Route element={<AppLayout />}>

@@ -9,21 +9,25 @@ const ignoredConsole = ['antd: compatible', 'favicon'];
  * 처음 한 번만 넣으므로, 테스트 안에서 로그아웃·세션 만료 후 새로고침하면 로그아웃 상태가 유지된다.
  * 로그인 화면을 시험할 때는 test.use({ signedIn: false }).
  */
-export const SEEDED_SESSION = { userId: 'u-kim', pharmacyId: 'ph-medi' };
+export interface SeededSession { userId: string; pharmacyId: string | null }
+export const SEEDED_SESSION: SeededSession = { userId: 'u-kim', pharmacyId: 'ph-medi' };
+/** 운영자 세션(S-13). test.use({ session: OPERATOR_SESSION })로 쓴다. */
+export const OPERATOR_SESSION: SeededSession = { userId: 'u-oper', pharmacyId: null };
 
-export const test = base.extend<{ consoleErrors: string[]; signedIn: boolean; seedSession: void }>({
+export const test = base.extend<{ consoleErrors: string[]; signedIn: boolean; session: SeededSession; seedSession: void }>({
   signedIn: [true, { option: true }],
-  seedSession: [async ({ page, signedIn }, use) => {
+  session: [SEEDED_SESSION, { option: true }],
+  seedSession: [async ({ page, signedIn, session }, use) => {
     if (signedIn) {
-      await page.addInitScript(session => {
+      await page.addInitScript(seeded => {
         try {
           if (sessionStorage.getItem('medilux-e2e-seeded')) return;
           sessionStorage.setItem('medilux-e2e-seeded', '1');
-          sessionStorage.setItem('medilux-mock-session', JSON.stringify(session));
+          sessionStorage.setItem('medilux-mock-session', JSON.stringify(seeded));
         } catch {
           // about:blank 등 저장소를 쓸 수 없는 문서
         }
-      }, SEEDED_SESSION);
+      }, session);
     }
     await use();
   }, { auto: true }],

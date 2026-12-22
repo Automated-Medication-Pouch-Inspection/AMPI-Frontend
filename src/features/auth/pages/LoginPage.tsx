@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { login } from '../api';
-import { loginErrorMessage, safeReturnPath, signOutMessage, validateLogin, type AuthField as FieldName, type AuthFieldError } from '../authRules';
+import { landingPath, loginErrorMessage, signOutMessage, validateLogin, type AuthField as FieldName, type AuthFieldError } from '../authRules';
 import { FormField } from '../../../components/form/FormField';
 import { PasswordInput } from '../../../components/form/PasswordInput';
 import { SessionLoading } from '../components/RouteGuards';
@@ -27,12 +27,11 @@ export function LoginPage() {
   const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
-  const returnPath = safeReturnPath(state.from);
   useEffect(() => { void loadSession(); }, []);
 
   if (auth.status === 'loading') return <SessionLoading />;
   // 이미 로그인했으면 로그인 화면을 건너뛴다(약국을 아직 고르지 않았으면 RequirePharmacy가 S-02로 보낸다).
-  if (auth.status === 'authenticated' && !pending) return <Navigate to={returnPath} replace />;
+  if (auth.status === 'authenticated' && !pending) return <Navigate to={landingPath(auth.session, state.from)} replace />;
 
   const errorFor = (field: FieldName) => errors.find(error => error.field === field)?.message;
   const focus = (field: FieldName) => (field === 'email' ? emailRef : passwordRef).current?.focus();
@@ -48,8 +47,9 @@ export function LoginPage() {
     try {
       const session = await login({ email: email.trim(), password });
       setSession(session);
-      // 약국이 여러 곳이면 S-02를 거쳐 돌아간다.
-      if (session.pharmacy) navigate(returnPath, { replace: true });
+      const returnPath = landingPath(session, state.from);
+      // 약국이 여러 곳이면 S-02를 거쳐 돌아간다. 운영자는 약국을 고르지 않는다.
+      if (session.pharmacy || session.user.role === 'operator') navigate(returnPath, { replace: true });
       else navigate('/select-pharmacy', { replace: true, state: { from: returnPath } satisfies LoginState });
     } catch (cause) {
       setPending(false);

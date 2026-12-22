@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { setDevOptions } from './mockStore';
 import { MockMailLink } from './DevAuthPanel';
 import { expireMockInvites } from './mockAccounts';
+import { getMockAdminFail, setMockAdminFail, subscribeMockAdmin } from './mockAdmin';
 import { getMockDevicesFail, setMockDevicesFail, subscribeMockDevices } from './mockDevices';
 import { DEMO_EXPIRES_ON, getSettingsDevOptions, setSettingsDevOptions, subscribeMockSettings } from './mockSettings';
 import { getStatsDevOptions, setStatsDevOptions, subscribeMockStats } from './mockStats';
@@ -29,6 +30,7 @@ export function DevMockPanel() {
   const idle = useSyncExternalStore(subscribeIdleConfig, getIdleConfig, getIdleConfig);
   const auth = useSyncExternalStore(subscribeMockAuth, getMockAuthSnapshot, getMockAuthSnapshot);
   const failDevices = useSyncExternalStore(subscribeMockDevices, getMockDevicesFail, getMockDevicesFail);
+  const failAdmin = useSyncExternalStore(subscribeMockAdmin, getMockAdminFail, getMockAdminFail);
   const settings = useSyncExternalStore(subscribeMockSettings, getSettingsDevOptions, getSettingsDevOptions);
   const stats = useSyncExternalStore(subscribeMockStats, getStatsDevOptions, getStatsDevOptions);
   return (
@@ -84,6 +86,10 @@ export function DevMockPanel() {
 
         <h3 className="dev-subtitle">장비 정보(가상)</h3>
         <Checkbox checked={failDevices} onChange={event => setMockDevicesFail(event.target.checked)}>장비 정보 요청을 서버 오류로 실패시키기</Checkbox>
+
+        <h3 className="dev-subtitle">운영자 콘솔(가상)</h3>
+        <Checkbox checked={failAdmin} onChange={event => setMockAdminFail(event.target.checked)}>전체 약국 장비 요청을 서버 오류로 실패시키기</Checkbox>
+        <p className="muted small">아래 1호기·2호기의 상태는 메디약국 장비로 들어갑니다. 콘솔에서 “새로고침”을 누르면 반영됩니다.</p>
 
         <h3 className="dev-subtitle">통계(가상)</h3>
         <Checkbox checked={stats.failStats} onChange={event => setStatsDevOptions({ failStats: event.target.checked })}>통계 요청을 서버 오류로 실패시키기</Checkbox>

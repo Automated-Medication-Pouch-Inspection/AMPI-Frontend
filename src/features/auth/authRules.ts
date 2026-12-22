@@ -1,5 +1,5 @@
 import type { ApiErrorKind } from '../../lib/api/client';
-import type { SignOutReason } from './types';
+import type { Session, SessionRole, SignOutReason } from './types';
 
 // 인증 화면의 입력 검증과 문구(순수 함수).
 
@@ -74,6 +74,19 @@ export function safeReturnPath(from: unknown): string {
   return from;
 }
 
-export function roleLabel(role: 'manager' | 'pharmacist') {
-  return role === 'manager' ? '관리약사' : '약사';
+export const OPERATOR_HOME = '/admin';
+
+/** 운영자 콘솔(S-13) 주소인지. */
+function isOperatorPath(path: string) {
+  const pathname = path.split(/[?#]/)[0];
+  return pathname === OPERATOR_HOME || pathname.startsWith(`${OPERATOR_HOME}/`);
 }
+
+/** 로그인한 뒤 보낼 주소. 운영자는 약국 화면을 쓰지 않으므로 콘솔 안의 주소로만 돌아간다. */
+export function landingPath(session: Session, from: unknown): string {
+  const path = safeReturnPath(from);
+  return session.user.role === 'operator' && !isOperatorPath(path) ? OPERATOR_HOME : path;
+}
+
+const roleLabels: Record<SessionRole, string> = { manager: '관리약사', pharmacist: '약사', operator: '운영자' };
+export function roleLabel(role: SessionRole) { return roleLabels[role]; }
