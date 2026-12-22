@@ -30,9 +30,12 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .topbar-right { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 14px; white-space: nowrap; }
 .device-summary.warn { color: var(--warn); font-weight: 600; }
 .device-summary.danger { color: var(--danger); font-weight: 600; }
-.sound-toggle { min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
-.sound-toggle:hover { border-color: var(--primary); color: var(--primary); }
-.sound-toggle.off { color: var(--muted); text-decoration: line-through; }
+/* 켜짐은 주 색으로 채우고 꺼짐은 회색으로 둔다. 마우스를 올려도 두 상태의 색은 바꾸지 않고 테두리만 두른다. */
+.sound-toggle { min-height: 32px; padding: 0 12px; border: 1px solid; border-radius: 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.sound-toggle.on { border-color: var(--primary); background: var(--primary); color: var(--surface); }
+.sound-toggle.on:hover { box-shadow: 0 0 0 2px var(--info-border); }
+.sound-toggle.off { border-color: var(--neutral-border); background: var(--neutral-bg); color: var(--neutral); }
+.sound-toggle.off:hover { box-shadow: 0 0 0 2px var(--neutral-border); }
 .unconfirmed-badge { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 16px; background: var(--danger-bg); color: var(--danger); font-weight: 600; text-decoration: none; }
 .unconfirmed-badge:hover { box-shadow: 0 0 0 2px var(--danger-border); }
 .unconfirmed-badge b { font-variant-numeric: tabular-nums; }

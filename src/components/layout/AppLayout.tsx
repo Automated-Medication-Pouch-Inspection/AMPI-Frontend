@@ -60,7 +60,7 @@ export function AppLayout() {
               role="switch"
               aria-checked={soundOn}
               aria-label="알림음"
-              className={`sound-toggle ${soundOn ? '' : 'off'}`}
+              className={`sound-toggle ${soundOn ? 'on' : 'off'}`}
               onClick={() => setAlertSound(!soundOn)}
             >
               알림음 {soundOn ? '켜짐' : '꺼짐'}
