@@ -59,3 +59,48 @@ test.describe('S-03 실시간 검수 배치', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 });
+
+test.describe('S-03 고른 장비 기억', () => {
+  const card = (page: Page, id: string) => page.getByTestId(`device-card-${id}`);
+  async function expectSecond(page: Page) {
+    await expect(card(page, 'device-2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#latest-capture-title')).toContainText('2호기');
+    await expect(page.locator('#timeline-title')).toContainText('2호기');
+  }
+
+  test('다른 화면·판정 화면에 다녀오거나 새로고침해도 고른 장비 그대로', async ({ page }) => {
+    await page.goto('/live');
+    await expect(card(page, 'device-1')).toHaveAttribute('aria-pressed', 'true');
+    await card(page, 'device-2').click();
+    await expectSecond(page);
+
+    await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('검수 이력');
+    await page.getByRole('link', { name: '실시간 검수', exact: true }).click();
+    await expectSecond(page);
+
+    await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
+    await page.getByRole('link', { name: '실시간 검수로' }).click();
+    await expectSecond(page);
+
+    await page.reload();
+    await expectSecond(page);
+  });
+
+  test('같은 탭에서 다른 약사가 로그인하면 첫 장비에서 시작한다', async ({ page }) => {
+    await page.goto('/live');
+    await card(page, 'device-2').click();
+    await expectSecond(page);
+    await page.evaluate(() => sessionStorage.setItem('medilux-mock-session', JSON.stringify({ userId: 'u-choi', pharmacyId: 'ph-medi' })));
+    await page.reload();
+    await expect(card(page, 'device-1')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('기억한 장비가 없어졌으면 첫 장비를 보여 준다', async ({ page }) => {
+    await page.goto('/live');
+    await card(page, 'device-2').click();
+    await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('medilux-live-device')).forEach(key => sessionStorage.setItem(key, 'device-gone')));
+    await page.reload();
+    await expect(card(page, 'device-1')).toHaveAttribute('aria-pressed', 'true');
+  });
+});
