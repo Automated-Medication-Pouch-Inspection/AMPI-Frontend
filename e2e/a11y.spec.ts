@@ -381,7 +381,7 @@ test.describe('접근성(axe)', () => {
     test(`${name}: 제목·탭 이름·돌아가기 버튼이 다른 안내 화면과 같다`, async ({ page }) => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-      await expect(page).toHaveTitle(`${tab} | Medilux`);
+      await expect(page).toHaveTitle(`${tab} | AMPI`);
       await expect(page.locator('#main-content').getByRole('link', { name: back })).toHaveClass(/primary/);
       await expectNoNewViolations(page);
     });

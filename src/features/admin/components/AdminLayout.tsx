@@ -32,7 +32,7 @@ export function AdminLayout() {
       <header className="topbar">
         <div className="topbar-main">
           <div className="topbar-brand">
-            <strong className="brand" translate="no">MEDILUX</strong>
+            <strong className="brand" translate="no">AMPI</strong>
             <span className="product-name">운영자 콘솔</span>
           </div>
           <div className="topbar-right">

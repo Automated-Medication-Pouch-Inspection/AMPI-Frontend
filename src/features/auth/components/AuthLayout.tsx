@@ -7,7 +7,7 @@ export function AuthLayout() {
   return (
     <div className="auth-shell">
       <header className="auth-header">
-        <strong className="brand" translate="no">MEDILUX</strong>
+        <strong className="brand" translate="no">AMPI</strong>
         <span className="product-name">약포장 검수</span>
       </header>
       <main id="main-content" className="auth-main" tabIndex={-1}>
