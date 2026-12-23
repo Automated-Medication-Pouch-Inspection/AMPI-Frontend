@@ -29,11 +29,14 @@ React + TypeScript + Vite + React Router + Ant Design을 사용합니다.
 
 1. 이 README: 실행 방법과 진행 상황
 2. [docs/frontend-guide.md](docs/frontend-guide.md): 코드 작성 기준
-3. [docs/decisions.md](docs/decisions.md): 확정·예정 결정과 이유(D-001~D-016)
-4. [docs/plan-s03-s05.md](docs/plan-s03-s05.md): 화면별 점검표, 진입·복귀 경로, 상태표, 파일 계획, 1단계 완료 조건
-5. [SaaS_command1.md](SaaS_command1.md): UI 리뷰 체크리스트(접근성·포커스·폼·URL 상태)
+3. [docs/decisions.md](docs/decisions.md): 확정·예정 결정과 이유(D-001~D-018)
+4. [docs/agenda/README.md](docs/agenda/README.md): 팀이 정할 안건을 화면별로 모은 목차(D-018)
+5. [docs/plan-s03-s05.md](docs/plan-s03-s05.md): 화면별 점검표, 진입·복귀 경로, 상태표, 파일 계획, 1단계 완료 조건
+6. [SaaS_command1.md](SaaS_command1.md): UI 리뷰 체크리스트(접근성·포커스·폼·URL 상태)
 
 결정을 바꿀 때는 `docs/decisions.md`의 기존 항목을 지우지 않고 새 항목을 추가합니다.
+
+진행 상황 표와 코드에 나오는 "회의 안건 1~54"는 안건 목차에서 화면별로 찾을 수 있습니다. 새 안건은 번호를 이어 적지 않고 화면별 문서에 적습니다.
 
 ## 근거 자료
 
