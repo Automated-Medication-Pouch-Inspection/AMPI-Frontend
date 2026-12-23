@@ -1,5 +1,4 @@
 import { Button, Tooltip } from 'antd';
-import { useState } from 'react';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { selectDeviceTimeline, selectUnconfirmed, useInspectionStore } from '../../inspections/useInspectionStore';
 import { DeviceCard } from '../components/DeviceCard';
@@ -7,13 +6,13 @@ import { LatestCapture } from '../components/LatestCapture';
 import { RecentTimeline } from '../components/RecentTimeline';
 import { SummaryCards } from '../components/SummaryCards';
 import { UnconfirmedList } from '../components/UnconfirmedList';
+import { useSelectedDevice } from '../useSelectedDevice';
 
 // S-03 실시간 검수. 장비 실제 제어는 장비 연동 후 제공한다(계획 §4-3).
 export function LiveMonitoringPage() {
   usePageTitle('실시간 검수');
   const { inspections, devices, realtime } = useInspectionStore();
-  const [deviceId, setDeviceId] = useState(devices[0].id);
-  const device = devices.find(item => item.id === deviceId) ?? devices[0];
+  const [device, selectDevice] = useSelectedDevice(devices);
   const timeline = selectDeviceTimeline(inspections, device.id).reverse();
   const unconfirmed = selectUnconfirmed(inspections);
 
@@ -52,7 +51,7 @@ export function LiveMonitoringPage() {
                 latest={ordered[ordered.length - 1]}
                 todayCount={ordered.length}
                 selected={item.id === device.id}
-                onSelect={() => setDeviceId(item.id)}
+                onSelect={() => selectDevice(item.id)}
               />
             );
           })}

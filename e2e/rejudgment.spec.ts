@@ -28,13 +28,24 @@ test.describe('재판정', () => {
     await page.getByRole('button', { name: '판정 변경' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('다른 약사의 판정을 변경할까요?');
-    await expect(dialog).toContainText('이약사가 14:31:58에 AI 오검출로 판정했습니다');
+    await expect(dialog).toContainText('이약사님이 14:31:58에 AI 오검출로 판정했습니다');
     // 다른 약사 판정을 바꾸는 버튼에 처음 포커스를 두지 않는다.
     await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
     await dialog.getByRole('button', { name: '취소' }).click();
     await expect(dialog).toBeHidden();
     await expect(judgmentForm(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: '판정 변경' })).toBeVisible();
+  });
+
+  test('받침이 있는 이름도 "님이"로 자연스럽게 읽힌다', async ({ page }) => {
+    // 시연 계정은 모두 "약사"로 끝난다. 실제 이름으로 바꿔 확인한다.
+    await page.route('**/src/mocks/inspections.ts*', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replaceAll('이약사', '박민준') });
+    });
+    await page.goto('/inspections/DEMO-008');
+    await page.getByRole('button', { name: '판정 변경' }).click();
+    await expect(page.getByRole('dialog')).toContainText('박민준님이 14:31:58에 AI 오검출로 판정했습니다');
   });
 
   test('재확인 후 저장된 판정으로 채워진 폼, 바꾸지 않고 저장하면 인라인 오류', async ({ page }) => {
@@ -136,7 +147,7 @@ test.describe('동시 판정 충돌', () => {
     await page.getByRole('button', { name: '판정 저장' }).click();
 
     const dialog = page.getByRole('dialog', { name: '다른 약사가 먼저 판정했습니다' });
-    await expect(dialog).toContainText(/박약사가 \d{2}:\d{2}:\d{2}에 AI 오검출로 판정했습니다/);
+    await expect(dialog).toContainText(/박약사님이 \d{2}:\d{2}:\d{2}에 AI 오검출로 판정했습니다/);
     await expect(dialog).toContainText('바꾸면 박약사의 판정은 판정 기록에 남습니다');
     await expect(dialog.getByRole('button', { name: '저장된 판정 유지' })).toBeFocused();
     await dialog.getByRole('button', { name: '저장된 판정 유지' }).click();
@@ -177,7 +188,7 @@ test.describe('동시 판정 충돌', () => {
     await page.getByLabel('메모').fill('직접 확인 중');
     await openDevPanel(page);
     await page.getByRole('button', { name: '열린 약포지를 박약사가 판정(실시간)' }).click();
-    await expect(status(page)).toContainText(/박약사가 \d{2}:\d{2}:\d{2}에 AI 오검출로 판정했습니다\. 입력한 내용은 그대로 있습니다/);
+    await expect(status(page)).toContainText(/박약사님이 \d{2}:\d{2}:\d{2}에 AI 오검출로 판정했습니다\. 입력한 내용은 그대로 있습니다/);
     await expect(page.getByLabel('메모')).toHaveValue('직접 확인 중');
     await chooseDecision(page, '실제 오류');
     await page.locator('.ant-select').filter({ has: page.locator('#error-type') }).click();
@@ -192,7 +203,7 @@ test.describe('동시 판정 충돌', () => {
     await expect(page.getByRole('form', { name: '약사 판정 입력' })).toBeVisible();
     await openDevPanel(page);
     await page.getByRole('button', { name: '열린 약포지를 박약사가 판정(실시간)' }).click();
-    await expect(status(page)).toContainText(/박약사가 \d{2}:\d{2}:\d{2}에 AI 오검출로 판정했습니다\.$/);
+    await expect(status(page)).toContainText(/박약사님이 \d{2}:\d{2}:\d{2}에 AI 오검출로 판정했습니다\.$/);
     await expect(page.getByRole('form', { name: '약사 판정 입력' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '판정 변경' })).toBeVisible();
     await expect(page.getByTestId('topbar-unconfirmed')).toHaveAttribute('aria-label', '미확인 2건');

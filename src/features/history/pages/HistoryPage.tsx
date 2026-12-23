@@ -14,7 +14,7 @@ import { defaultFilters, describeFilters, isDefaultFilters, parseHistoryQuery, q
 import { historyErrorMessage, useHistoryResults } from '../useHistoryResults';
 
 // S-05 검수 이력. 조건은 URL에 있어 새로고침·뒤로 가기·상세에서 복귀할 때 같은 조건과 결과로 돌아온다.
-// CSV·PDF 내보내기는 팀 결정(§5-2 #5) 전이라 넣지 않는다.
+// CSV·PDF 내보내기는 통계(S-11)에 있다(D-015).
 export function HistoryPage() {
   usePageTitle('검수 이력');
   const devices = useDevices();
