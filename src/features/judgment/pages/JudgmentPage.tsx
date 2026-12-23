@@ -102,6 +102,8 @@ function JudgmentScreen({ id }: { id: string }) {
         : '이동하면 입력한 내용이 사라지고 이 약포지는 미확인으로 남습니다.',
       okText: '저장하지 않고 이동',
       cancelText: '계속 입력',
+      // 무심코 누른 Enter로 입력이 사라지지 않게 안전한 버튼에 처음 포커스를 둔다.
+      autoFocusButton: 'cancel',
       onOk: proceed,
       onCancel: stay,
     });
