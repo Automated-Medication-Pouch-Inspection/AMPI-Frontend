@@ -28,10 +28,10 @@ import { useReturnTarget } from '../useReturnTarget';
 /** 입력 중인 판정. baseVersion은 입력을 시작할 때 본 서버 version이다(저장 요청에 그대로 보낸다). */
 interface EditSession { kind: 'new' | 'revise'; baseVersion: number; initial?: FormValues }
 
-/** "박약사가 14:33:02에 AI 오검출(정제 부족)로 판정했습니다" 형식. */
+/** "박민준님이 14:33:02에 실제 오류(정제 부족)로 판정했습니다" 형식. 이름의 받침과 상관없이 맞도록 "님이"를 붙인다. */
 function describeJudgment(judgment: Judgment) {
   const detail = judgment.errorType ? `${decisionLabels[judgment.decision]}(${errorTypeLabels[judgment.errorType]})` : decisionLabels[judgment.decision];
-  return `${judgment.judgedBy}가 ${formatTime(judgment.judgedAt)}에 ${detail}로 판정했습니다`;
+  return `${judgment.judgedBy}님이 ${formatTime(judgment.judgedAt)}에 ${detail}로 판정했습니다`;
 }
 
 export function JudgmentPage() {
