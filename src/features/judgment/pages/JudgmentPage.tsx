@@ -1,6 +1,6 @@
 import { Button, Modal, Result } from 'antd';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { setLeaveGuard } from '../../../components/ui/leaveGuard';
 import { showNotice } from '../../../components/ui/noticeStore';
 import { usePageTitle } from '../../../hooks/usePageTitle';
@@ -94,7 +94,7 @@ function JudgmentScreen({ id }: { id: string }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  function confirmLeave(proceed: () => void) {
+  function confirmLeave(proceed: () => void, stay?: () => void) {
     modal.confirm({
       title: savingRef.current ? '판정을 저장하는 중입니다' : revising ? '저장하지 않은 판정 변경이 있습니다' : '저장하지 않은 판정이 있습니다',
       content: revising
@@ -103,7 +103,15 @@ function JudgmentScreen({ id }: { id: string }) {
       okText: '저장하지 않고 이동',
       cancelText: '계속 입력',
       onOk: proceed,
+      onCancel: stay,
     });
+  }
+
+  // 이미 확인했거나 저장을 마친 이동은 다시 묻지 않는다.
+  const leavingRef = useRef(false);
+  function leave(go: () => void) {
+    leavingRef.current = true;
+    try { go(); } finally { leavingRef.current = false; }
   }
 
   // 이상 알림처럼 화면 밖에서 이동을 요청할 때도 같은 확인을 거친다.
@@ -111,16 +119,23 @@ function JudgmentScreen({ id }: { id: string }) {
   confirmLeaveRef.current = confirmLeave;
   useEffect(() => {
     if (!dirty && !saving) return;
-    return setLeaveGuard(proceed => confirmLeaveRef.current(proceed));
+    return setLeaveGuard(proceed => confirmLeaveRef.current(() => leave(proceed)));
   }, [dirty, saving]);
 
-  /** 앱 안 링크 이동 전 확인. 새 탭 열기(Cmd/Ctrl·가운데 클릭)는 막지 않는다. */
-  function guardNavigation(event: MouseEvent<HTMLAnchorElement>, to: string, state?: unknown) {
-    if (!dirty && !savingRef.current) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-    event.preventDefault();
-    confirmLeave(() => navigate(to, { state }));
-  }
+  // 상단 탭·장비 요약·복귀 링크·직전·직후 링크·브라우저 뒤로 가기 등 앱 안 이동은 모두 여기서 막고 확인한다.
+  // 새 탭 열기(Cmd/Ctrl·가운데 클릭)는 이 화면을 떠나지 않으므로 막히지 않는다.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    (dirty || savingRef.current) && !leavingRef.current && currentLocation.pathname !== nextLocation.pathname);
+  const blockerRef = useRef(blocker);
+  blockerRef.current = blocker;
+  const leaveOpenRef = useRef(false);
+  useEffect(() => {
+    // 확인 창이 떠 있는 동안 뒤로 가기를 또 눌러도 창은 하나만 띄운다.
+    if (blocker.state !== 'blocked' || leaveOpenRef.current) return;
+    leaveOpenRef.current = true;
+    const close = (action: 'proceed' | 'reset') => { leaveOpenRef.current = false; blockerRef.current[action]?.(); };
+    confirmLeaveRef.current(() => close('proceed'), () => close('reset'));
+  }, [blocker]);
 
   if (!item) {
     return (
@@ -255,7 +270,7 @@ function JudgmentScreen({ id }: { id: string }) {
       ];
       savingRef.current = false;
       showNotice(parts.filter(Boolean).join(' · '), target.pathname);
-      navigate(target.to); // D-003 들어온 화면으로 자동 복귀
+      leave(() => navigate(target.to)); // D-003 들어온 화면으로 자동 복귀
     } catch (cause) {
       savingRef.current = false;
       setSaving(false);
@@ -281,7 +296,7 @@ function JudgmentScreen({ id }: { id: string }) {
       {modalHolder}
       <div className="screen-heading">
         <div>
-          <Link to={target.to} onClick={event => guardNavigation(event, target.to)} className="back-link">← {target.label}</Link>
+          <Link to={target.to} className="back-link">← {target.label}</Link>
           <h1>{item.deviceName} · {item.sequenceNo} 약포지 판정</h1>
           <p className="muted">AI 결과를 확인하고 약사 판정을 기록하세요.</p>
         </div>
@@ -302,7 +317,6 @@ function JudgmentScreen({ id }: { id: string }) {
             device={device}
             pastRecord={pastRecord}
             entryState={entryState}
-            onNavigate={(event, to) => guardNavigation(event, to, entryState)}
           />
         </div>
 

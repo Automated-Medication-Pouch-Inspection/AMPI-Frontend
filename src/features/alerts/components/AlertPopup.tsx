@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { useRef, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { requestLeave } from '../../../components/ui/leaveGuard';
 import { formatTime } from '../../../utils/formatDate';
@@ -72,6 +72,25 @@ export function AlertPopup() {
     if (event.key === 'Escape') { event.stopPropagation(); close(); }
   }
 
+  // 카드는 화면 오른쪽 아래에 떠 있다. 키보드로 옮긴 포커스가 카드 밑에 있으면 카드 위로 보이게 올린다(WCAG 2.4.11).
+  const cardRef = useRef<HTMLElement>(null);
+  const open = items.length > 0;
+  useEffect(() => {
+    if (!open) return;
+    function reveal(event: Event) {
+      const card = cardRef.current;
+      // 본문 안의 링크·버튼만 다룬다. 빈 곳을 누르면 본문(main) 전체가 포커스를 받는데, 이때 올리면 화면이 맨 아래로 튄다.
+      const main = document.getElementById('main-content');
+      if (!(event.target instanceof HTMLElement) || !card || event.target === main || !main?.contains(event.target)) return;
+      const box = event.target.getBoundingClientRect();
+      const cover = card.getBoundingClientRect();
+      const hidden = box.right > cover.left && cover.right > box.left && box.bottom > cover.top && cover.bottom > box.top;
+      if (hidden) window.scrollBy(0, box.bottom - cover.top + 16);
+    }
+    document.addEventListener('focusin', reveal);
+    return () => document.removeEventListener('focusin', reveal);
+  }, [open]);
+
   const single = items.length === 1 ? items[0] : null;
   const device = single ? findDevice(devices, single.deviceId) : undefined;
   const byDevice = Object.entries(items.reduce<Record<string, number>>((acc, item) => ({ ...acc, [item.deviceName]: (acc[item.deviceName] ?? 0) + 1 }), {}));
@@ -84,7 +103,7 @@ export function AlertPopup() {
     <aside className="alert-layer" aria-label="이상 알림">
       <div className="sr-only" role="status" aria-live="assertive" data-testid="alert-announcement">{announcement}</div>
       {items.length > 0 && (
-        <section className="alert-popup" aria-labelledby="alert-popup-title" onFocus={onFocus} onKeyDown={onKeyDown} data-testid="alert-popup">
+        <section ref={cardRef} className="alert-popup" aria-labelledby="alert-popup-title" onFocus={onFocus} onKeyDown={onKeyDown} data-testid="alert-popup">
           <div className="alert-popup-head">
             <h2 id="alert-popup-title">{title}</h2>
             {!soundOn && <span className="muted small">알림음 꺼짐</span>}

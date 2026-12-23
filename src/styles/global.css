@@ -80,7 +80,15 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .metric-label, .summary-card small { color: var(--muted); }
 .metric-value { font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .device-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.device-grid, .live-grid, .neighbor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.device-grid, .neighbor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+/* S-03: 왼쪽 미확인 목록, 오른쪽 최신 촬영·최근 판정(Figma S-03 비율). */
+.live-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 16px; align-items: start; }
+.live-side { display: grid; gap: 16px; min-width: 0; }
+/* 촬영 중인지 살피는 용도라 낮게 둔다(자세히는 S-04). 약이 잘리지 않도록 전체를 줄여 보인다. 사진이 없을 때도 높이가 같아 아래 칸이 움직이지 않는다. */
+.live-side .capture-image { height: 220px; object-fit: contain; background: var(--background); }
+.live-side .image-placeholder { height: 220px; min-height: 0; }
+.live-grid .review-row { grid-template-columns: minmax(0, 1fr) auto; }
+.live-grid .review-row .button-link { grid-column: 1 / -1; }
 .device-card { min-height: 104px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; cursor: pointer; display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: space-between; gap: 8px 12px; font: inherit; color: inherit; }
 .device-card:hover { border-color: var(--primary); }
 .device-card.selected { border: 2px solid var(--primary); background: var(--selected-bg); }

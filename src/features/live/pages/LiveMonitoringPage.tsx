@@ -59,12 +59,14 @@ export function LiveMonitoringPage() {
         </div>
       </section>
 
+      {/* Figma S-03: 할 일(미확인 목록)을 왼쪽 첫 화면에 둔다. 키보드 순서도 목록이 먼저다. */}
       <div className="live-grid">
-        <LatestCapture device={device} latest={timeline[0]} link={realtime.link} lastEventAt={realtime.lastEventAt} />
-        <RecentTimeline device={device} items={timeline.slice(0, 8)} />
+        <UnconfirmedList items={unconfirmed} />
+        <div className="live-side">
+          <LatestCapture device={device} latest={timeline[0]} link={realtime.link} lastEventAt={realtime.lastEventAt} />
+          <RecentTimeline device={device} items={timeline.slice(0, 8)} />
+        </div>
       </div>
-
-      <UnconfirmedList items={unconfirmed} />
     </div>
   );
 }
