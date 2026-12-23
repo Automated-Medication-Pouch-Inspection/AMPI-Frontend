@@ -8,6 +8,7 @@ export function AuthLayout() {
     <div className="auth-shell">
       <header className="auth-header">
         <strong className="brand" translate="no">AMPI</strong>
+        <strong className="brand mobile-brand" translate="no">AMPI</strong>
         <span className="product-name">약포장 검수</span>
       </header>
       <main id="main-content" className="auth-main" tabIndex={-1}>

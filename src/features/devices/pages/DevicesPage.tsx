@@ -1,4 +1,5 @@
-import { Alert, Button, Table } from 'antd';
+import { Alert, Button, Grid, Table } from 'antd';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusTag } from '../../../components/ui/StatusTag';
 import { useApiData } from '../../../hooks/useApiData';
@@ -24,6 +25,71 @@ export function DevicesPage() {
   const count = (connection: Device['connection']) => devices.filter(device => device.connection === connection).length;
 
   const pendingText = state.status === 'loading' ? '불러오는 중…' : '—';
+
+  const mobile = Grid.useBreakpoint().xl === false;
+  const fields: { key: string; title: string; value: (device: Device) => ReactNode }[] = [
+    {
+      title: '장비',
+      key: 'name',
+      value: device => (
+        <span className="device-name-cell">
+          <Link to={`/devices/${device.id}`} data-testid={`device-link-${device.id}`}>{device.name}</Link>
+          <span className="muted small">{device.mode}</span>
+        </span>
+      ),
+    },
+    {
+      title: '검수 상태',
+      key: 'status',
+      value: device => {
+        const status = deviceStatusTag(device);
+        return (
+          <span className="status-cell" data-testid={`device-status-${device.id}`}>
+            <StatusTag tone={status.tone}>{status.label}</StatusTag>
+            <span className="muted small">{availabilityText(device)}</span>
+          </span>
+        );
+      },
+    },
+    ...componentOrder.map(component => ({
+      title: componentLabels[component],
+      key: component,
+      value: (device: Device) => (
+        <StatusTag tone={componentTones[device.components[component]]}>{componentStatusLabels[device.components[component]]}</StatusTag>
+      ),
+    })),
+    {
+      title: '개인정보 마스킹',
+      key: 'masking',
+      value: device => {
+        const view = maskingView(device.maskingStatus);
+        return <StatusTag tone={view.tone}>{view.label}</StatusTag>;
+      },
+    },
+    {
+      title: '마지막 촬영',
+      key: 'lastCapture',
+      value: device => {
+        const last = lastCapture(infoOf(device.id), selectDeviceTimeline(inspections, device.id));
+        if (!last) return <span className="muted">{state.status === 'ready' ? '촬영 기록 없음' : pendingText}</span>;
+        return <span className="num" data-testid={`device-last-${device.id}`}>{formatTime(last.at)}{last.sequenceNo && <span className="muted small"> · {last.sequenceNo}</span>}</span>;
+      },
+    },
+    {
+      title: '버전',
+      key: 'version',
+      value: device => {
+        const info = infoOf(device.id);
+        if (!info) return <span className="muted">{pendingText}</span>;
+        return (
+          <span className="version-cell">
+            <span>소프트웨어 <span translate="no">{info.softwareVersion}</span></span>
+            <span className="muted small">AI 모델 <span translate="no">{info.modelVersion}</span></span>
+          </span>
+        );
+      },
+    },
+  ];
 
   return (
     <div className="screen-stack">
@@ -59,77 +125,35 @@ export function DevicesPage() {
             data-testid="device-info-error"
           />
         )}
-        <Table<Device>
-          className="devices-table"
-          rowKey="id"
-          dataSource={devices}
-          pagination={false}
-          locale={{ emptyText: '등록된 장비가 없습니다.' }}
-          rowClassName={device => device.connection === 'offline' ? 'row-offline' : ''}
-          columns={[
-            {
-              title: '장비',
-              key: 'name',
-              render: (_, device) => (
-                <span className="device-name-cell">
-                  <Link to={`/devices/${device.id}`} data-testid={`device-link-${device.id}`}>{device.name}</Link>
-                  <span className="muted small">{device.mode}</span>
-                </span>
-              ),
-            },
-            {
-              title: '검수 상태',
-              key: 'status',
-              render: (_, device) => {
-                const status = deviceStatusTag(device);
-                return (
-                  <span className="status-cell" data-testid={`device-status-${device.id}`}>
-                    <StatusTag tone={status.tone}>{status.label}</StatusTag>
-                    <span className="muted small">{availabilityText(device)}</span>
-                  </span>
-                );
-              },
-            },
-            ...componentOrder.map(component => ({
-              title: componentLabels[component],
-              key: component,
-              render: (_: unknown, device: Device) => (
-                <StatusTag tone={componentTones[device.components[component]]}>{componentStatusLabels[device.components[component]]}</StatusTag>
-              ),
-            })),
-            {
-              title: '개인정보 마스킹',
-              key: 'masking',
-              render: (_, device) => {
-                const view = maskingView(device.maskingStatus);
-                return <StatusTag tone={view.tone}>{view.label}</StatusTag>;
-              },
-            },
-            {
-              title: '마지막 촬영',
-              key: 'lastCapture',
-              render: (_, device) => {
-                const last = lastCapture(infoOf(device.id), selectDeviceTimeline(inspections, device.id));
-                if (!last) return <span className="muted">{state.status === 'ready' ? '촬영 기록 없음' : pendingText}</span>;
-                return <span className="num" data-testid={`device-last-${device.id}`}>{formatTime(last.at)}{last.sequenceNo && <span className="muted small"> · {last.sequenceNo}</span>}</span>;
-              },
-            },
-            {
-              title: '버전',
-              key: 'version',
-              render: (_, device) => {
-                const info = infoOf(device.id);
-                if (!info) return <span className="muted">{pendingText}</span>;
-                return (
-                  <span className="version-cell">
-                    <span>소프트웨어 <span translate="no">{info.softwareVersion}</span></span>
-                    <span className="muted small">AI 모델 <span translate="no">{info.modelVersion}</span></span>
-                  </span>
-                );
-              },
-            },
-          ]}
-        />
+        {mobile ? (
+          <ul className="device-list-mobile">
+            {devices.map(device => (
+              <li key={device.id}>
+                <dl>
+                  {fields.map(field => (
+                    <div key={field.key}>
+                      <dt>{field.title}</dt>
+                      <dd>{field.value(device)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+            {!devices.length && <li>등록된 장비가 없습니다.</li>}
+          </ul>
+        ) : (
+          <Table<Device>
+            className="devices-table"
+            rowKey="id"
+            dataSource={devices}
+            pagination={false}
+            locale={{ emptyText: '등록된 장비가 없습니다.' }}
+            rowClassName={device => device.connection === 'offline' ? 'row-offline' : ''}
+            columns={fields.map(({ key, title, value }) => ({
+              key, title, render: (_, device) => value(device),
+            }))}
+          />
+        )}
       </section>
     </div>
   );

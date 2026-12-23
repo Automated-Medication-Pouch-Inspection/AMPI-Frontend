@@ -1,4 +1,4 @@
-import { Button, Modal, Result } from 'antd';
+import { Button, Grid, Modal, Result } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { setLeaveGuard } from '../../../components/ui/leaveGuard';
@@ -40,6 +40,7 @@ export function JudgmentPage() {
 }
 
 function JudgmentScreen({ id }: { id: string }) {
+  const mobile = Grid.useBreakpoint().xl === false;
   const { inspections, archive, devices } = useInspectionStore();
   // 검수 이력에서 지난 기록을 열 수도 있다. 지난 기록은 모두 판정이 끝난 읽기 전용 데이터다.
   const pastRecord = !inspections.some(row => row.id === id);
@@ -313,13 +314,16 @@ function JudgmentScreen({ id }: { id: string }) {
             </div>
             <ImageViewer item={item} device={device} pastRecord={pastRecord} />
           </section>
-          <NeighborCaptures
-            previous={timeline[index - 1]}
-            next={timeline[index + 1]}
-            device={device}
-            pastRecord={pastRecord}
-            entryState={entryState}
-          />
+          <details className="neighbor-details" open={!mobile}>
+            <summary>직전·직후 약포지 비교</summary>
+            <NeighborCaptures
+              previous={timeline[index - 1]}
+              next={timeline[index + 1]}
+              device={device}
+              pastRecord={pastRecord}
+              entryState={entryState}
+            />
+          </details>
         </div>
 
         <section className="panel" aria-labelledby="judgment-title">

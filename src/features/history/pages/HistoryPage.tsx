@@ -1,13 +1,10 @@
-import { Alert, Button, Skeleton, Table } from 'antd';
+import { Alert, Button, Grid, Skeleton } from 'antd';
 import { useCallback, useEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
-import { formatDate } from '../../../utils/formatDate';
-import { AiResultTag } from '../../inspections/components/AiResultTag';
-import { DecisionTag } from '../../inspections/components/DecisionTag';
-import { errorTypeLabels } from '../../inspections/constants';
-import type { Inspection } from '../../inspections/types';
 import { useDevices } from '../../inspections/useInspectionStore';
+import { HistoryCards } from '../components/HistoryCards';
+import { HistoryTable } from '../components/HistoryTable';
 import { HistoryFilterForm } from '../components/HistoryFilterForm';
 import { HistoryPagination } from '../components/HistoryPagination';
 import { defaultFilters, describeFilters, isDefaultFilters, parseHistoryQuery, queryKey, toSearchParams, type HistoryFilters, type HistoryQuery } from '../historyQuery';
@@ -17,6 +14,7 @@ import { historyErrorMessage, useHistoryResults } from '../useHistoryResults';
 // CSV·PDF 내보내기는 통계(S-11)에 있다(D-015).
 export function HistoryPage() {
   usePageTitle('검수 이력');
+  const mobile = Grid.useBreakpoint().xl === false;
   const devices = useDevices();
   const [params, setParams] = useSearchParams();
   const applied = parseHistoryQuery(params, devices.map(device => device.id));
@@ -94,39 +92,11 @@ export function HistoryPage() {
 
         {result && result.total > 0 && (
           <>
-            <Table<Inspection>
-              rowKey="id"
-              dataSource={result.items}
-              loading={loading}
-              pagination={false}
-              scroll={{ x: 760 }}
-              columns={[
-                { title: '촬영 시각', key: 'capturedAt', render: (_, item) => <span className="num">{formatDate(item.capturedAt)}</span> },
-                { title: '장비 / 약포지', key: 'device', render: (_, item) => `${item.deviceName} · ${item.sequenceNo}` },
-                { title: '기준 / 검출', key: 'count', render: (_, item) => <span className="num">{item.expectedCount} / {item.detectedCount ?? '—'}</span> },
-                { title: 'AI 결과', key: 'ai', render: (_, item) => <AiResultTag result={item.aiResult} /> },
-                {
-                  title: '약사 판정',
-                  key: 'decision',
-                  render: (_, item) => (
-                    <span className="decision-cell">
-                      <DecisionTag judgment={item.judgment} needsReview={item.aiResult !== 'match'} />
-                      {item.judgment?.errorType && <span className="muted small">{errorTypeLabels[item.judgment.errorType]}</span>}
-                    </span>
-                  ),
-                },
-                { title: '판정자', key: 'judgedBy', render: (_, item) => item.judgment?.judgedBy ?? '—' },
-                {
-                  title: '상세',
-                  key: 'detail',
-                  render: (_, item) => (
-                    <Link className="table-link" to={`/inspections/${item.id}`} state={{ from: { screen: 'history', url: currentUrl } }} aria-label={`${item.deviceName} ${item.sequenceNo} 상세 보기`}>
-                      상세 보기
-                    </Link>
-                  ),
-                },
-              ]}
-            />
+            {mobile ? (
+              <HistoryCards items={result.items} currentUrl={currentUrl} />
+            ) : (
+              <HistoryTable items={result.items} currentUrl={currentUrl} loading={loading} />
+            )}
             <HistoryPagination
               page={result.page}
               total={result.total}
