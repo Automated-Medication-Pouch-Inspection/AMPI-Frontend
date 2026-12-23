@@ -16,14 +16,20 @@ test.describe('화면 시작 위치', () => {
   test('아래쪽에서 약포지 확인을 누르면 판정 화면은 맨 위·제목에서, 뒤로 가면 보던 위치에서', async ({ page }) => {
     await page.goto('/live');
     await expect(title(page)).toHaveText('실시간 검수');
-    const before = await scrollToBottom(page);
-    await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
+    await scrollToBottom(page);
+    // 맨 아래에서는 버튼이 화면 위로 넘어가 있어 누를 때 화면이 움직인다. 버튼을 보이게 한 뒤, 누르는 순간의 위치를 잰다.
+    const link = page.getByRole('link', { name: '1호기 #0142 약포지 확인' });
+    await link.hover();
+    const before = await scrollY(page);
+    expect(before).toBeGreaterThan(200);
+    await link.click();
     await expect(title(page)).toContainText('#0142');
     await expect(title(page)).toBeFocused();
     expect(await scrollY(page)).toBe(0);
     await page.goBack();
     await expect(title(page)).toHaveText('실시간 검수');
     await expect.poll(() => scrollY(page)).toBe(before);
+    await expect(link).toBeInViewport();
   });
 
   test('판정을 저장하고 돌아오면 저장 안내가 보인다', async ({ page }) => {

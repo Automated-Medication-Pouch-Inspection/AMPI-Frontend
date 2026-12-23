@@ -179,13 +179,16 @@ test.describe('3단계 이상 알림', () => {
     await page.goto('/live');
     await capture(page, '1호기', '이상 가능성');
     await expect(popup(page)).toBeVisible();
-    const popupTop = (await popup(page).boundingBox())!.y;
-    // 확인이 필요한 약포지 목록의 버튼을 키보드로 차례로 지나가며 카드와 겹치지 않는지 본다.
-    const links = page.getByRole('link', { name: /약포지 확인$/ });
-    for (let index = 0; index < await links.count(); index += 1) {
-      await links.nth(index).focus();
-      const box = (await links.nth(index).boundingBox())!;
-      expect(box.y + box.height, `${index}번째 버튼`).toBeLessThanOrEqual(popupTop);
+    // 본문의 링크·버튼을 키보드로 차례로 지나가며, 포커스한 곳이 카드에 가려지지 않는지 본다.
+    const targets = page.locator('#main-content').locator('a[href], button:not([disabled]), summary');
+    for (let index = 0; index < await targets.count(); index += 1) {
+      const target = targets.nth(index);
+      if (!(await target.isVisible())) continue;
+      await target.focus();
+      const card = (await popup(page).boundingBox())!;
+      const box = (await target.boundingBox())!;
+      const overlaps = box.x < card.x + card.width && card.x < box.x + box.width && box.y < card.y + card.height && card.y < box.y + box.height;
+      expect(overlaps, `${index}번째 · ${await target.textContent()}`).toBe(false);
     }
   });
 
