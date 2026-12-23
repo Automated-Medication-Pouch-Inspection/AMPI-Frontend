@@ -372,6 +372,26 @@ test.describe('접근성(axe)', () => {
     await expectNoNewViolations(page);
   });
 
+  for (const { name, path, title, tab, back } of [
+    { name: '없는 주소', path: '/none', title: '화면을 찾을 수 없습니다', tab: '화면을 찾을 수 없음', back: '실시간 검수로' },
+    { name: '없는 약포지', path: '/inspections/NOPE-999', title: '검수 건을 찾을 수 없습니다', tab: '검수 건을 찾을 수 없음', back: '실시간 검수로' },
+  ]) {
+    test(`${name}: 제목·탭 이름·돌아가기 버튼이 다른 안내 화면과 같다`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+      await expect(page).toHaveTitle(`${tab} | Medilux`);
+      await expect(page.locator('#main-content').getByRole('link', { name: back })).toHaveClass(/primary/);
+      await expectNoNewViolations(page);
+    });
+  }
+
+  test('약포지 판정에서 없는 약포지로 옮기면 안내 제목에서 시작한다', async ({ page }) => {
+    await page.goto('/inspections/DEMO-001');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('#0142');
+    await page.evaluate(() => { history.pushState({}, '', '/inspections/NOPE-999'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByRole('heading', { level: 1, name: '검수 건을 찾을 수 없습니다' })).toBeFocused();
+  });
+
   // 5-1단계: 설정(S-10·S-12)
   test('알림 및 개인정보 기본', async ({ page }) => {
     await page.goto('/settings/notifications');

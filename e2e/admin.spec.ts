@@ -190,7 +190,7 @@ test.describe('운영자', () => {
     await openConsole(page, '/admin/devices/none');
     await expect(heading(page)).toHaveText('장비를 찾을 수 없습니다');
     await softNavigate(page, '/admin/none');
-    await expect(page.getByText('화면을 찾을 수 없습니다')).toBeVisible();
+    await expect(heading(page)).toHaveText('화면을 찾을 수 없습니다');
     await page.getByRole('link', { name: '운영자 콘솔로' }).click();
     await expect(page).toHaveURL(/\/admin$/);
   });

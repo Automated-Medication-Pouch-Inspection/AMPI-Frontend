@@ -40,7 +40,6 @@ export function JudgmentPage() {
 }
 
 function JudgmentScreen({ id }: { id: string }) {
-  usePageTitle('약포지 판정');
   const { inspections, archive, devices } = useInspectionStore();
   // 검수 이력에서 지난 기록을 열 수도 있다. 지난 기록은 모두 판정이 끝난 읽기 전용 데이터다.
   const pastRecord = !inspections.some(row => row.id === id);
@@ -49,6 +48,7 @@ function JudgmentScreen({ id }: { id: string }) {
   // 409 응답으로 받은 현재 판정. 실시간 이벤트가 아직 오지 않았어도 화면은 서버의 최신 판정을 보여 준다.
   const [conflictItem, setConflictItem] = useState<Inspection | null>(null);
   const item = conflictItem && (!storeItem || conflictItem.version > storeItem.version) ? conflictItem : storeItem;
+  usePageTitle(item ? '약포지 판정' : '검수 건을 찾을 수 없음');
   const device = item ? findDevice(devices, item.deviceId) : undefined;
   const { target, entryState } = useReturnTarget();
   const navigate = useNavigate();
@@ -141,9 +141,9 @@ function JudgmentScreen({ id }: { id: string }) {
     return (
       <Result
         status="404"
-        title="검수 건을 찾을 수 없습니다"
+        title={<h1 className="result-title">검수 건을 찾을 수 없습니다</h1>}
         subTitle={`요청한 검수 건(${id})이 없거나 삭제됐습니다. 목록에서 다시 선택하세요.`}
-        extra={<Link className="button-link" to={target.to}>{target.label}</Link>}
+        extra={<Link className="button-link primary" to={target.to}>{target.label}</Link>}
       />
     );
   }
