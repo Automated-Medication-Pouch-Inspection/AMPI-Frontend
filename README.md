@@ -1,4 +1,4 @@
-# Medilux Frontend
+# AMPI-Frontend
 
 약품 검수 B2B 웹앱을 위한 **프런트엔드 전용 개발 시작 프로젝트**입니다.
 React + TypeScript + Vite + React Router + Ant Design을 사용합니다.
