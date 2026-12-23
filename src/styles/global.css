@@ -401,3 +401,160 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 .admin-filters { margin-bottom: 16px; }
 .admin-filters .field.inline { width: 220px; }
 .info-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+
+/* 태블릿·휴대폰 공통 터치 영역 */
+@media (max-width: 1199px) {
+  .topbar-main, .topbar-right, .dev-row, .history-pagination ul { flex-wrap: wrap; }
+  .topbar-main { gap: 6px 12px; }
+  .topbar-right { gap: 6px 10px; justify-content: flex-end; margin-left: auto; }
+  .sound-toggle, .unconfirmed-badge, .popup-off-link, .device-summary,
+  .device-name-cell a, .viewer-toolbar .ant-btn, .dev-panel summary { min-height: 44px; }
+  .device-summary { display: inline-flex; align-items: center; }
+  .avatar { width: 44px; height: 44px; }
+  .viewer-toolbar .ant-btn { min-width: 44px; }
+  .viewer-viewport:not(.zoomed) { touch-action: pan-y pinch-zoom; }
+  .main-content, .screen-stack, .live-grid, .live-side, .image-viewer,
+  .form-stack, .auth-main, .auth-card { grid-template-columns: minmax(0, 1fr); }
+  .devices-table .ant-table-content, .accounts-table .ant-table-content { overflow-x: auto; }
+  .devices-table table { min-width: 960px; }
+  .accounts-table table { min-width: 760px; }
+}
+
+.mobile-brand, .topnav .tab-icon, .compact-label, .neighbor-details > summary { display: none; }
+
+/* 약국 업무 화면: 모바일에서는 미확인 목록과 판정 입력을 먼저 보여준다. */
+@media (max-width: 1199px) {
+  html:has(.app-shell) { scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .app-shell {
+    --nav-height: calc(76px + env(safe-area-inset-bottom));
+    --tap-size: 48px;
+  }
+  .app-shell .topbar { padding: 8px 14px; }
+  .app-shell .topbar-main { min-height: 44px; gap: 8px; flex-wrap: wrap; }
+  .topbar-brand:has(.mobile-brand) > :not(.mobile-brand), .auth-header > :not(.mobile-brand) { display: none; }
+  .mobile-brand { display: inline; }
+  .app-shell .brand, .auth-header .brand { color: var(--primary); letter-spacing: -.04em; font-size: 21px; }
+  .app-shell .topbar-right { flex: 1; justify-content: end; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+  .app-shell .device-summary { display: none; }
+  .app-shell .sound-toggle, .app-shell .unconfirmed-badge, .app-shell .popup-off-link {
+    min-height: 44px; border-radius: 14px; padding: 0 9px;
+  }
+  .app-shell .avatar { width: 44px; height: 44px; }
+  .app-shell .user-menu .ant-dropdown { max-width: calc(100vw - 32px); }
+  .app-shell .topnav {
+    position: fixed; inset: auto 12px calc(10px + env(safe-area-inset-bottom)); z-index: 25;
+    max-width: 620px; margin-inline: auto; height: 64px;
+    border-radius: 32px; box-shadow: var(--shadow-overlay);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 5px; gap: 4px;
+  }
+  .app-shell .topnav a {
+    flex: 1; flex-direction: column; gap: 4px; justify-content: center; font-size: 12px; border: 0; border-radius: 26px;
+  }
+  .topnav .tab-icon { display: inline-flex; font-size: 20px; }
+  .app-shell .topnav a.active { background: var(--primary-bg); }
+  .app-shell .alert-layer { right: 16px; bottom: calc(var(--nav-height) + 10px); }
+  .app-shell .main-content { padding: 12px 14px calc(var(--nav-height) + 24px); gap: 12px; }
+  .main-content, .screen-stack, .auth-main, .auth-card, .live-grid, .live-side, .image-viewer, .form-stack { grid-template-columns: minmax(0, 1fr); }
+  .auth-main { padding-top: 24px; }
+  .auth-card { padding: 20px; border-radius: 18px; }
+  .auth-card .ant-btn, .auth-card .ant-input, .viewer-toolbar .ant-btn { min-height: 44px; }
+  .auth-card .ant-input, .form-stack .ant-input { font-size: 16px; }
+  .screen-stack { gap: 14px; }
+  .screen-heading h1 { font-size: 23px; }
+  .screen-heading p, .list-footnote, .panel-heading .muted { font-size: 14px; }
+  .panel, .device-card { padding: 16px; border-radius: 18px; }
+  .live-summary { grid-template-columns: 1fr 1.25fr 1fr; gap: 0; background: var(--surface); border-radius: 16px; }
+  .live-summary .summary-card { padding: 14px 2px; border: 0; border-radius: 16px; text-align: center; }
+  .live-summary .emphasis { background: var(--danger-bg); color: var(--danger); }
+  .live-summary .metric-label, .live-summary small { display: none; }
+  .compact-label { display: block; font-size: 13px; font-weight: 600; }
+  .review-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .review-text { display: contents; }
+  .review-text .muted { grid-column: 1; grid-row: 2; font-size: 14px; line-height: 1.55; }
+  .review-row .ant-tag { margin: 0; grid-area: 1 / 2; }
+  .live-grid .review-row .button-link {
+    grid-column: 2; min-width: 104px; min-height: var(--tap-size);
+    border-radius: 14px; padding-inline: 12px; font-size: 15px;
+  }
+  .review-row .status-tag { justify-self: end; }
+  .save-row .ant-btn, .auth-card .ant-btn-primary {
+    min-height: 56px; font-size: 17px; font-weight: 700; border-radius: 16px;
+  }
+  .filter-actions .ant-btn, .stats-export .ant-btn, .device-controls .ant-btn,
+  .rejudge-row .ant-btn, .alert-popup-actions .ant-btn {
+    min-height: var(--tap-size); border-radius: 14px;
+  }
+  .app-shell .ant-radio-button-wrapper { min-height: var(--tap-size); display: inline-flex; align-items: center; justify-content: center; }
+  .viewer-toolbar .ant-btn { min-width: 44px; border-radius: 12px; }
+  .app-shell :is(a, button, summary, .ant-radio-button-wrapper), .auth-card .ant-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 130ms ease-out, background-color 130ms ease-out;
+  }
+  .app-shell :is(a, button:enabled, summary, .ant-radio-button-wrapper):not([aria-disabled=true]):active,
+  .auth-card .ant-btn:enabled:active {
+    transform: scale(.97); filter: brightness(.93); transition-duration: 45ms;
+  }
+  .history-cards a:active { background: var(--primary-bg); }
+  .viewer-viewport.zoomed:active .viewer-canvas { transition: none; }
+  .viewer-canvas img { -webkit-user-drag: none; user-select: none; }
+  .app-shell .panel, .app-shell .device-card:not(.selected, .offline) { border-color: transparent; }
+  .app-shell .main-content > .ant-alert-info { font-size: 13px; border-radius: 12px; }
+  .app-shell .live-grid { align-items: start; }
+  .save-row, .review-row, .history-cards a { scroll-margin-bottom: 16px; }
+  .review-row:last-child { border: 0; padding-bottom: 0; }
+  .neighbor-details > summary {
+    display: list-item; padding: 14px; background: var(--surface); border-radius: 12px;
+    color: var(--primary); cursor: pointer; font-weight: 600;
+  }
+  .neighbor-details[open] > summary { margin-bottom: 10px; }
+  .viewer-toolbar .ant-btn { padding-inline: 10px; }
+  .viewer-toolbar { gap: 6px; }
+  .decision-options .ant-radio-button-wrapper { padding-inline: 4px; }
+  .history-filters .field.inline { min-width: 120px; flex-basis: 40%; }
+  .device-list-mobile { list-style: none; padding: 0; margin: 0; }
+  .device-list-mobile dl { margin: 0; padding-block: 12px; border-top: 1px solid var(--border); }
+  .device-list-mobile dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; padding-block: 5px; }
+  .device-list-mobile dt { color: var(--muted); font-size: 14px; }
+  .device-list-mobile dd { margin: 0; overflow-wrap: anywhere; }
+  .device-list-mobile .device-name-cell { display: flex; align-items: center; gap: 12px; }
+  .device-list-mobile .device-name-cell a { min-height: 44px; min-width: 44px; }
+  .device-list-mobile .ant-tag { margin: 0; }
+  .history-cards { list-style: none; padding: 0; margin: 0; }
+  .history-cards a { display: grid; gap: 6px; border-top: 1px solid var(--border); padding: 16px 0; color: var(--text); text-decoration: none; font-size: 14px; }
+  .history-cards dl { display: grid; gap: 6px; margin: 0; }
+  .history-cards dl > div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px; align-items: baseline; }
+  .history-cards dt { color: var(--muted); }
+  .history-cards dd { margin: 0; overflow-wrap: anywhere; }
+  .history-cards .decision-cell { flex-wrap: wrap; }
+  .history-cards b { color: var(--primary); justify-self: end; }
+  .stats-bars li { grid-template-columns: 88px minmax(0, 1fr) 52px; gap: 6px; }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .app-shell .topbar, .app-shell .main-content { padding-inline: 24px; }
+  .app-shell .topbar { padding-block: 12px; }
+  .app-shell .topbar-right { gap: 12px; font-size: 14px; }
+  .app-shell .device-summary, .app-shell .pharmacy { display: inline-flex; align-items: center; }
+  .app-shell .main-content { padding-top: 20px; }
+  .screen-stack { gap: 18px; }
+  .live-grid, .judgment-grid, .history-cards, .device-list-mobile {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+  }
+  .live-grid .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .live-summary .summary-card { padding-block: 18px; }
+  .live-summary .summary-card small { display: block; }
+  .live-summary .metric-value { font-size: 30px; }
+  .compact-label { font-size: 15px; }
+  .history-cards a, .device-list-mobile dl { padding: 16px; background: var(--background); border: 0; border-radius: 16px; }
+  .history-filters .field.inline { flex-basis: 150px; }
+  .neighbor-grid { grid-template-columns: 1fr; }
+  .app-shell .topnav a { flex-direction: row; gap: 8px; font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(a, button, summary, .ant-radio-button-wrapper), .auth-card .ant-btn {
+    transition: none; transform: none !important;
+  }
+}

@@ -1,3 +1,4 @@
+import { BarChartOutlined, DesktopOutlined, HistoryOutlined, ScanOutlined } from '@ant-design/icons';
 import type { MouseEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { navigation } from '../../constants/navigation';
@@ -15,6 +16,13 @@ import { DevMockPanel } from '../../mocks/DevMockPanel';
 import { UserMenu } from '../../features/auth/components/UserMenu';
 import { settingsEntry } from '../../features/settings/settingsEntry';
 import { useSession } from '../../features/auth/sessionStore';
+
+const tabIcons = {
+  '/live': ScanOutlined,
+  '/history': HistoryOutlined,
+  '/devices': DesktopOutlined,
+  '/stats': BarChartOutlined,
+};
 
 /** S-03이 이 값을 보고 "확인이 필요한 약포지" 목록으로 스크롤하고 포커스를 옮긴다(UnconfirmedList). */
 const unconfirmedListState = { focus: 'unconfirmed' };
@@ -49,6 +57,7 @@ export function AppLayout() {
         <div className="topbar-main">
           <div className="topbar-brand">
             <strong className="brand" translate="no">AMPI</strong>
+            <strong className="brand mobile-brand" translate="no">AMPI</strong>
             <span className="product-name">약포장 검수</span>
           </div>
           <div className="topbar-right">
@@ -82,7 +91,15 @@ export function AppLayout() {
           </div>
         </div>
         <nav className="topnav" aria-label="주 메뉴">
-          {navigation.map(item => <NavLink key={item.path} to={item.path}>{item.label}</NavLink>)}
+          {navigation.map(item => {
+            const Icon = tabIcons[item.path];
+            return (
+              <NavLink key={item.path} to={item.path}>
+                <Icon className="tab-icon" aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            );
+          })}
         </nav>
       </header>
       <ConnectionBanner />
