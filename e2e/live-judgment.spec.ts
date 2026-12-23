@@ -71,6 +71,16 @@ test.describe('저장하지 않은 판정 이탈 확인', () => {
     });
   }
 
+  test('확인 창에서 바로 Enter를 눌러도 이동하지 않고 입력이 남는다', async ({ page }) => {
+    await startJudgment(page);
+    await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+    await expect(page.getByRole('button', { name: '계속 입력' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog(page)).toBeHidden();
+    await expect(page).toHaveURL(/DEMO-001$/);
+    await expect(page.getByLabel('메모')).toHaveValue('그림자');
+  });
+
   test('확인 창에서 뒤로 가기를 또 눌러도 창은 하나, 입력은 유지', async ({ page }) => {
     await startJudgment(page);
     await page.evaluate(() => history.back());
