@@ -131,7 +131,7 @@ test.describe('5-2단계 통계', () => {
     await page.goto('/stats?unit=week');
     await waitStats(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV 내보내기' }).click()]);
-    expect(download.suggestedFilename()).toBe('medilux-stats-2026-11-23_2026-11-25.csv');
+    expect(download.suggestedFilename()).toBe('ampi-stats-2026-11-23_2026-11-25.csv');
     const bytes = await readDownload(download);
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const lines = bytes.toString('utf8').replace(/^\uFEFF/, '').trim().split('\r\n');
@@ -155,7 +155,7 @@ test.describe('5-2단계 통계', () => {
       page.waitForEvent('download'),
       page.getByTestId('stats-export-error').getByRole('button', { name: '다시 시도' }).click(),
     ]);
-    expect(download.suggestedFilename()).toBe('medilux-stats-2026-11-25_2026-11-25.pdf');
+    expect(download.suggestedFilename()).toBe('ampi-stats-2026-11-25_2026-11-25.pdf');
     const text = (await readDownload(download)).toString('latin1');
     expect(text.startsWith('%PDF-1.4')).toBe(true);
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);

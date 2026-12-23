@@ -155,7 +155,7 @@ function buildCsv(items: Inspection[]) {
 function buildPdf(result: StatsResult) {
   const rate = result.judged ? `${Math.round((result.falsePositive / result.judged) * 100)}%` : '-';
   const lines = [
-    'MEDILUX inspection statistics (demo file)',
+    'AMPI inspection statistics (demo file)',
     `Period: ${result.range.from} - ${result.range.to} (${result.unit})`,
     `Inspections: ${result.total}`,
     `AI suspected: ${result.suspected} / unreadable: ${result.unreadable}`,
@@ -187,6 +187,6 @@ export async function exportStats(query: StatsQuery, format: ExportFormat): Prom
   await call();
   if (dev.failExport) throw new ApiError('server', 500);
   const { result, items } = summarize(query);
-  const fileName = `medilux-stats-${result.range.from}_${result.range.to}.${format}`;
+  const fileName = `ampi-stats-${result.range.from}_${result.range.to}.${format}`;
   return { blob: format === 'csv' ? buildCsv(items) : buildPdf(result), fileName };
 }
