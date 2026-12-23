@@ -79,7 +79,9 @@ export function AlertPopup() {
     if (!open) return;
     function reveal(event: Event) {
       const card = cardRef.current;
-      if (!(event.target instanceof HTMLElement) || !card || card.contains(event.target)) return;
+      // 본문 안의 링크·버튼만 다룬다. 빈 곳을 누르면 본문(main) 전체가 포커스를 받는데, 이때 올리면 화면이 맨 아래로 튄다.
+      const main = document.getElementById('main-content');
+      if (!(event.target instanceof HTMLElement) || !card || event.target === main || !main?.contains(event.target)) return;
       const box = event.target.getBoundingClientRect();
       const cover = card.getBoundingClientRect();
       const hidden = box.right > cover.left && cover.right > box.left && box.bottom > cover.top && cover.bottom > box.top;

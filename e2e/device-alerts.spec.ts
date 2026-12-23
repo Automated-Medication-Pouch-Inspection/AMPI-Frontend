@@ -192,6 +192,16 @@ test.describe('3단계 이상 알림', () => {
     }
   });
 
+  test('알림 카드가 떠 있을 때 본문의 빈 곳을 눌러도 화면이 움직이지 않음', async ({ page }) => {
+    await page.goto('/live');
+    await capture(page, '1호기', '이상 가능성');
+    await expect(popup(page)).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('main').getByText('장비별 촬영 현황과').click();
+    await expect(page.locator('#main-content')).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
   test('S-04 입력 중에 알림 확인: 이동 전 확인 창', async ({ page }) => {
     await page.goto('/live');
     await page.getByRole('link', { name: '1호기 #0142 약포지 확인' }).click();
