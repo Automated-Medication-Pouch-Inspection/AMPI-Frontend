@@ -22,6 +22,8 @@ const KNOWN: Record<string, { match: string; reason: string }[]> = {
 async function expectNoNewViolations(page: Page) {
   // 모달이 나타나는 애니메이션 중에는 색이 흐려 대비를 잘못 잰다. 애니메이션이 끝난 뒤 검사한다.
   await expect(page.locator('[class*="-zoom-appear"], [class*="-zoom-enter"], [class*="-fade-appear"], [class*="-fade-enter"], [class*="-zoom-leave"], [class*="-fade-leave"]')).toHaveCount(0);
+  // 버튼이 비활성에서 활성으로 바뀌는 0.2초 동안에도 색이 흐리다. 색 전환이 끝나기를 기다린다.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter(item => item instanceof CSSTransition).map(item => item.finished)));
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const unexpected = violations.flatMap(violation => violation.nodes
     .filter(node => {
