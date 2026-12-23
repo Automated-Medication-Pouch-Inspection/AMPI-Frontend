@@ -188,7 +188,6 @@ function StatsExport({ query, disabled }: { query: StatsQuery | null; disabled: 
         {(['csv', 'pdf'] as ExportFormat[]).map(format => (
           <Button
             key={format}
-            size="large"
             loading={busy === format}
             disabled={disabled || (busy !== null && busy !== format)}
             aria-describedby="stats-export-help"
