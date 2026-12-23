@@ -54,7 +54,7 @@ export function failureMessage(kind: ApiErrorKind, action: string) {
   }
 }
 
-const dateFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dateFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' });
 export function formatExpiry(iso: string) {
   return dateFormat.format(new Date(iso));
 }
