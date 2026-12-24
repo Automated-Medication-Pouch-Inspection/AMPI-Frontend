@@ -1,10 +1,135 @@
 # AMPI-Frontend
 
-약품 검수 B2B 웹앱을 위한 **프런트엔드 전용 개발 시작 프로젝트**입니다.
-React + TypeScript + Vite + React Router + Ant Design을 사용합니다.
-서버·데이터베이스·AI 모델·장비 제어 코드는 포함하지 않습니다.
+약국에서 자동으로 포장된 약포지를 카메라와 AI로 검수하고, 약사가 결과를 확인하고 판정하는 **웹 화면**입니다.
+로그인, 실시간 검수, 약포지 판정, 검수 이력, 장비 상태, 통계, 계정 관리, 설정, 운영자 콘솔 화면이 있습니다.
+
+- **바로 보기:** 아래 [바로 실행하기](#바로-실행하기)를 순서대로 따라 하면 자기 컴퓨터에서 화면을 볼 수 있습니다.
+- **현재 상태:** 화면은 **가상 데이터**로만 동작합니다. 실제 서버·장비·AI에는 아직 연결하지 않았습니다. 자세한 내용은 [진행 상황](#진행-상황-2026-12-24-기준)에 있습니다.
+- **이 저장소의 범위:** 웹 화면(프런트엔드) 코드만 있습니다. 서버·데이터베이스·AI 모델·장비 제어 코드는 포함하지 않습니다.
+- **사용 기술:** React, TypeScript, Vite, React Router, Ant Design
+
+| 실시간 검수(약사) | 운영자 콘솔(운영자) |
+| --- | --- |
+| ![실시간 검수 화면: 오늘 검수한 약포지 수, 장비 상태, 확인이 필요한 약포지 목록](docs/images/live.png) | ![운영자 콘솔 화면: 전체 약국의 장비 연결 상태와 버전 목록](docs/images/admin.png) |
+
+사진은 가상 데이터로 찍은 PC 화면입니다(2026-12-24).
+
+## 바로 실행하기
+
+### 1. 필요한 것 확인하기
+
+[Git](https://git-scm.com/downloads)과 [Node.js](https://nodejs.org/) **22.12 이상**이 필요합니다. 터미널을 열고 버전을 확인합니다.
+
+- Mac: `터미널` 앱
+- Windows: `PowerShell`
+- VS Code: 위쪽 메뉴의 `터미널` → `새 터미널`
+
+```sh
+git --version
+node --version
+```
+
+`node --version`에 `v22.12.0`보다 낮은 번호가 나오거나 명령을 찾을 수 없다고 나오면 Node.js를 새로 설치하고 터미널을 다시 엽니다.
+
+### 2. 저장소를 받고 `develop`으로 바꾸기
+
+```sh
+git clone https://github.com/Automated-Medication-Pouch-Inspection/AMPI-Frontend.git
+cd AMPI-Frontend
+git switch develop
+```
+
+**`git switch develop`을 빠뜨리지 마세요.** 처음 받으면 시연용 브랜치 `main`이 열려서 예전 화면이 보입니다. 최신 화면은 `develop`에 있습니다.
+
+### 3. 프로젝트 폴더인지 확인하기
+
+이 아래의 명령은 모두 `package.json` 파일이 있는 **프로젝트 폴더(`AMPI-Frontend`) 안에서** 칩니다. 다음 명령으로 확인합니다.
+
+```sh
+ls package.json
+```
+
+`package.json`이 나오면 맞는 폴더입니다. 파일이 없다고 나오면 `cd`로 `AMPI-Frontend` 폴더에 들어갑니다. VS Code에서는 `파일` → `폴더 열기`로 `AMPI-Frontend` 폴더를 연 뒤 새 터미널을 열면 그 폴더에서 시작합니다.
+
+### 4. 설치하고 실행하기
+
+처음 한 번만 설치합니다. `npm warn`이나 `vulnerabilities`라는 글이 나와도 `npm error`가 없으면 설치된 것입니다.
+
+```sh
+npm install
+```
+
+화면을 볼 때마다 실행합니다.
+
+```sh
+npm run dev
+```
+
+성공하면 터미널에 이렇게 나옵니다.
+
+```text
+  VITE v6.4.5  ready in 469 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+```
+
+### 5. 브라우저에서 열기
+
+브라우저 주소창에 **<http://localhost:5173>** 을 입력하면 로그인 화면이 나옵니다.
+
+- 5173번을 다른 프로그램이 쓰고 있으면 5174처럼 다른 번호로 열립니다. 항상 **터미널의 `Local:` 옆에 나온 주소**를 여세요.
+- 화면을 보는 동안에는 터미널을 닫지 않습니다. 닫으면 화면도 꺼집니다.
+- `localhost`는 "지금 이 컴퓨터"라는 뜻이라 **자기 컴퓨터에서만** 열립니다. 이 주소를 다른 사람에게 보내도 열리지 않습니다.
+
+### 6. 시연 계정으로 로그인하기
+
+비밀번호는 모두 `medilux123`입니다. 실제 계정이 아니라 시연용으로 만든 값입니다.
+
+| 이메일 | 역할 | 로그인하면 처음 보이는 화면 |
+| --- | --- | --- |
+| `kim@medilux.test` | 관리약사(약국 2곳) | 약국 선택 → 약국을 고르면 실시간 검수 |
+| `choi@medilux.test` | 약사(약국 1곳) | 실시간 검수 |
+| `oper@medilux.test` | 운영자 | 운영자 콘솔 |
+
+계정 관리와 구독 화면은 관리약사(`kim`)만 볼 수 있습니다. 화면별 주소는 [현재 화면](#현재-화면)에 있습니다.
+
+### 7. 끄기
+
+`npm run dev`를 실행한 터미널에서 `Ctrl + C`를 누릅니다(Mac도 `Control + C`). 다시 보려면 같은 폴더에서 `npm run dev`만 실행합니다.
+
+### 자주 막히는 경우
+
+| 증상 | 이유와 해결 |
+| --- | --- |
+| 빈 화면이거나 "사이트에 연결할 수 없음"이 나옴 | 서버가 꺼져 있거나 주소의 번호가 다릅니다. `npm run dev`를 실행한 터미널이 열려 있는지 보고, `Local:` 옆에 나온 주소를 엽니다. |
+| `Port 5173 is in use` | 5173번을 이미 쓰고 있다는 안내입니다. 오류가 아니니 바로 아래에 나온 새 주소를 엽니다. 전에 켜 둔 화면이 남아 있다면 그 터미널에서 `Ctrl + C`로 끕니다. |
+| `Could not read package.json` | 프로젝트 폴더가 아닌 곳에서 실행했습니다. [3번](#3-프로젝트-폴더인지-확인하기)을 확인합니다. |
+| `vite: command not found` | 아직 설치하지 않았습니다. `npm install`을 먼저 실행합니다. |
+| 로그인이 안 됨 | 이메일이 `.com`이 아니라 `.test`로 끝나는지 확인합니다. 같은 이메일로 5번 틀리면 잠겨서 맞는 비밀번호도 거절됩니다. 브라우저를 새로고침하면 풀립니다. |
+| 예전 화면이 보임 | `git branch --show-current`로 브랜치를 확인합니다. `main`이면 `git switch develop`으로 바꿉니다. `develop`인데도 예전 화면이면 `git pull`, `npm install`을 차례로 실행한 뒤 다시 켭니다. |
+
+### 개발자용 명령
+
+화면만 볼 때는 필요하지 않습니다. 모두 프로젝트 폴더에서 실행합니다.
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `npm run typecheck` | 타입 검사 |
+| `npm run lint` | 코드 규칙 검사 |
+| `npm run build` | 타입 검사 후 배포 파일 생성 |
+| `npm run preview` | 빌드 결과 확인 |
+| `npm run test:e2e` | 화면 흐름·접근성 자동 검사(처음 한 번 `npx playwright install chromium`). 자세한 내용은 [docs/harness.md](docs/harness.md) |
+| `npm ci` | 잠금 파일(`package-lock.json`)에 적힌 그대로 의존성 설치 |
 
 ## 진행 상황 (2026-12-24 기준)
+
+- **PC 화면:** 로그인부터 운영자 콘솔까지 만들었고, 계속 다듬고 있습니다.
+- **태블릿·모바일 화면:** 약국 업무 화면을 1차로 맞췄습니다. 운영자 콘솔의 작은 화면과 실제 기기는 아직 확인하지 않았습니다.
+- **아직 하지 않은 것:** 실제 서버·장비·AI 연결, 원격 조작·배포·판정 데이터 열람
+
+<details>
+<summary><strong>단계별 진행 상황 자세히 보기</strong></summary>
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -25,13 +150,15 @@ React + TypeScript + Vite + React Router + Ant Design을 사용합니다.
 | 8단계 | 태블릿·모바일 화면(폭 1199px 이하)과 앱. 1차: 공통 메뉴, 실시간 검수(S-03), 약포지 판정(S-04), 검수 이력(S-05), 장비 상태(S-06)를 작은 화면에 맞춤 | 1차 병합 완료(#38). Codex가 이어서 진행(D-019). 운영자 콘솔의 작은 화면과 실제 기기는 확인 전 |
 | 이후 | 원격 조작·배포·판정 데이터(V1-902~905의 나머지) | 서버 계약·팀 결정 후 |
 
+</details>
+
 모든 단계는 가상 데이터로만 동작합니다. 실제 서버·장비·AI 연동은 하지 않았습니다.
 
 ## 처음 합류했다면 이 순서로 읽기
 
 1. 이 README: 실행 방법과 진행 상황
 2. [docs/frontend-guide.md](docs/frontend-guide.md): 코드 작성 기준
-3. [docs/decisions.md](docs/decisions.md): 확정·예정 결정과 이유(D-001~D-018)
+3. [docs/decisions.md](docs/decisions.md): 확정·예정 결정과 이유(D-001~D-019)
 4. [docs/agenda/README.md](docs/agenda/README.md): 팀이 정할 안건을 화면별로 모은 목차(D-018)
 5. [docs/plan-s03-s05.md](docs/plan-s03-s05.md): 화면별 점검표, 진입·복귀 경로, 상태표, 파일 계획, 1단계 완료 조건
 6. [SaaS_command1.md](SaaS_command1.md): UI 리뷰 체크리스트(접근성·포커스·폼·URL 상태)
@@ -45,20 +172,6 @@ React + TypeScript + Vite + React Router + Ant Design을 사용합니다.
 - 기능 기준: 「MEDILUX 자동포장약검수팀 기능명세서 V1」의 기능 ID(V1-xxx)
 - 디자인: Figma 「MEDILUX · 약포장 검수 UI·UX v1」, 「약포장검수_와이어프레임-초안」
 - 디자인·명세가 서로 다를 때의 차이와 구현 영향은 계획 문서 §1에 정리했습니다.
-
-## 실행
-
-Node.js 22.12 이상 권장.
-
-```sh
-npm install
-npm run dev
-```
-
-`npm run build`: 타입 검사 후 배포 파일 생성, `npm run preview`: 빌드 결과 확인.
-`npm run lint`: 코드 규칙 검사, `npm run typecheck`: 타입 검사.
-`npm run test:e2e`: 화면 흐름·접근성 자동 검사(처음 한 번 `npx playwright install chromium`). 자세한 내용은 [docs/harness.md](docs/harness.md).
-잠금 파일이 있는 상태에서 동일한 의존성을 설치하려면 `npm ci`를 사용합니다.
 
 ## 작업 방식
 
@@ -159,7 +272,7 @@ docs/                  # 계획·결정·안건·검사 방법
 - 전 화면 공통: 상단 약국명·장비 요약·알림음·미확인 배지·사용자 메뉴(로그아웃), 자동 로그아웃 경고·로그인 만료 창, 브라우저 끊김 배너(화면 맨 위), 장비 끊김·복구 안내(본문 위), 이상 알림(오른쪽 아래)
 - 없는 주소·검수 ID: 안내 화면
 
-개발 모드 시연 계정은 `kim@medilux.test`(약국 2곳), `choi@medilux.test`(약국 1곳), `oper@medilux.test`(운영자, `/admin`)이고 비밀번호는 `medilux123`입니다(가상 인증 서버 `src/mocks/mockAuth.ts`의 테스트 값). 로그인 화면 아래 "개발용 시연 설정"에 가상 메일함(재설정 링크)이 있습니다.
+시연 계정과 비밀번호는 [시연 계정으로 로그인하기](#6-시연-계정으로-로그인하기)에 있습니다(가상 인증 서버 `src/mocks/mockAuth.ts`의 테스트 값). 로그인 화면 아래 "개발용 시연 설정"에 가상 메일함(재설정 링크)이 있습니다.
 
 개발 모드에서는 화면 아래 "개발용 시연 설정"으로 저장 실패, 조회 지연, 장비 구성 요소·세션·마스킹 상태, 새 촬영, 동시 판정(다른 약사가 먼저 저장), 재판정 권한 없음(403), 서버 세션 만료(401), 약국 접근 권한 없음(403), 짧은 자동 로그아웃 시간, 초대 링크 만료, 라이선스 만료일, 계정·장비 정보·통계·내보내기·설정·운영자 콘솔 요청 실패를 재현합니다. 가상 메일함에서 재설정·초대 링크를 열 수 있습니다. 실시간 이벤트는 `src/mocks/mockRealtime.ts`가 만들고, 실제 연결로 바꿀 곳은 `src/features/inspections/realtime.ts` 하나입니다.
 
