@@ -34,9 +34,10 @@ export function canRejudge(item: Inspection) {
   return needsReview(item) && Boolean(item.judgment);
 }
 
-/** 재판정 폼의 시작값: 저장된 판정. */
+/** 재판정 폼의 시작값: 저장된 판정. 화면에서 고를 수 없는 확인 불가면 비워 둔다. */
 export function valuesFromJudgment(judgment: Judgment): FormValues {
-  return { decision: judgment.decision, errorType: judgment.errorType, memo: judgment.memo, actionDone: judgment.actionDone ?? false };
+  const decision = judgment.decision === 'unverifiable' ? undefined : judgment.decision;
+  return { decision, errorType: judgment.errorType, memo: judgment.memo, actionDone: judgment.actionDone ?? false };
 }
 
 /** 전송될 내용 기준으로 같은지 본다(AI 오검출이면 오류 유형·조치 완료는 비교하지 않는다). */

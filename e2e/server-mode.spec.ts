@@ -1,67 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { expect, openUserMenu, test } from './fixtures';
+import { fail, fakeServer, PASSWORD, ph1, ph2, signIn } from './serverFixtures';
 
 // 서버 모드(VITE_API_MODE=server)의 로그인·복원·약국 선택·로그아웃과 연결 전 화면.
-// 백엔드 응답은 여기서 흉내 낸다(형식은 AMPI-Backend의 app/schemas/auth.py 기준). 실제 서버로 확인한 결과를 대신하지 않는다.
+// 백엔드 응답은 serverFixtures.ts가 흉내 낸다. 실제 서버로 확인한 결과를 대신하지 않는다. 실시간 검수는 server-live.spec.ts가 다룬다.
 
 test.use({ signedIn: false, allowedConsole: ['Failed to load resource'] });
-
-const ph1 = { id: '70000000-0000-4000-8000-000000000001', name: '시험약국' };
-const ph2 = { id: '70000000-0000-4000-8000-000000000002', name: '둘째약국' };
-const PASSWORD = 'test-only-password1';
-
-interface Options { pharmacies?: typeof ph1[]; role?: string }
-interface Call { method: string; path: string; body: unknown; contentType: string | null }
-
-const fail = (route: Route, status: number, detail: unknown) => route.fulfill({ status, json: { detail } });
-
-/** 흉내 낸 백엔드. 로그인 상태는 여기서 들고 있어 새로고침해도 남는다(쿠키 역할). override로 응답을 바꾼다. */
-async function fakeServer(page: Page, { pharmacies = [ph1], role = 'manager' }: Options = {}) {
-  const server = {
-    signedIn: false,
-    selected: null as string | null,
-    calls: [] as Call[],
-    override: {} as Record<string, ((route: Route) => Promise<void>) | undefined>,
-  };
-  const session = () => {
-    const pharmacy = pharmacies.find(item => item.id === server.selected) ?? null;
-    return { user: { id: 'u-1', name: '시험약사', email: 'tester@example.com', role: pharmacy ? role : 'pharmacist' }, pharmacies, pharmacy };
-  };
-  await page.route('**/api/v1/**', async route => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    const key = `${request.method()} ${path}`;
-    server.calls.push({ method: request.method(), path, body: request.postData() ? request.postDataJSON() : null, contentType: await request.headerValue('content-type') });
-    const custom = server.override[key];
-    if (custom) return custom(route);
-    switch (key) {
-      case 'POST /api/v1/auth/session':
-        server.signedIn = true;
-        server.selected = pharmacies.length === 1 ? pharmacies[0].id : null;
-        return route.fulfill({ json: session() });
-      case 'GET /api/v1/auth/session':
-        return server.signedIn ? route.fulfill({ json: session() }) : fail(route, 401, 'authentication_required');
-      case 'PUT /api/v1/auth/session/pharmacy':
-        server.selected = request.postDataJSON().pharmacyId;
-        return route.fulfill({ json: session() });
-      case 'POST /api/v1/auth/logout':
-        if (!server.signedIn) return fail(route, 401, 'authentication_required');
-        server.signedIn = false;
-        return route.fulfill({ status: 204 });
-      default:
-        return fail(route, 404, 'unexpected_request');
-    }
-  });
-  return server;
-}
-
-async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.getByLabel('이메일').fill('tester@example.com');
-  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: '로그인', exact: true }).click();
-}
 
 const pendingTitle = (page: Page, title: string) => expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 
@@ -71,7 +16,7 @@ test('약국이 한 곳이면 바로 들어가고, 새로고침해도 유지되�
   await expect(page).toHaveURL(/\/live$/);
   await expect(page.getByTestId('topbar-pharmacy')).toHaveText('시험약국');
   expect(server.calls.find(call => call.method === 'POST')).toEqual({
-    method: 'POST', path: '/api/v1/auth/session', body: { email: 'tester@example.com', password: PASSWORD }, contentType: 'application/json',
+    method: 'POST', path: '/api/v1/auth/session', search: '', body: { email: 'tester@example.com', password: PASSWORD }, contentType: 'application/json',
   });
 
   await page.reload();
@@ -236,9 +181,8 @@ test('서버가 답하지 않으면 기다리기를 끝내고 다시 시도하�
   await expect(page.getByText('로그인 상태를 확인하지 못했습니다')).toBeVisible();
 });
 
-const pendingScreens: [string, string, 'not-connected' | 'preparing'][] = [
-  ['/live', '실시간 검수', 'not-connected'],
-  ['/inspections/DEMO-001', '약포지 판정', 'not-connected'],
+const pendingScreens: [string, string, 'not-connected' | 'judgment' | 'preparing'][] = [
+  ['/inspections/pouch-1', '약포지 판정', 'judgment'],
   ['/history', '검수 이력', 'not-connected'],
   ['/devices', '장비 상태', 'not-connected'],
   ['/devices/device-1', '장비 상태', 'not-connected'],
@@ -256,7 +200,9 @@ test('연결하지 않은 화면은 가상 값 대신 안내를 보여 주고, �
     await pendingTitle(page, title);
     await expect(page.getByTestId(`pending-${reason}`)).toBeVisible();
     await expect(page.getByText('서버 연결 중 ·')).toBeVisible();
-    for (const id of ['topbar-devices', 'topbar-unconfirmed', 'session-expired']) await expect(page.getByTestId(id)).toHaveCount(0);
+    // 상단바의 실시간 값은 어느 화면에서나 서버 값이다.
+    await expect(page.getByTestId('topbar-unconfirmed')).toHaveText('미확인 0건');
+    await expect(page.getByTestId('session-expired')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/시연|1호기|DEMO-/);
   }
   await page.goto('/settings/notifications');

@@ -1,5 +1,5 @@
 import { StatusTag } from '../../../components/ui/StatusTag';
-import { decisionLabels, unconfirmedLabel } from '../constants';
+import { recordedDecisionLabels, unconfirmedLabel } from '../constants';
 import { isUnconfirmed } from '../inspectionRules';
 import type { Inspection } from '../types';
 
@@ -7,5 +7,5 @@ import type { Inspection } from '../types';
 export function DecisionTag({ item }: { item: Inspection }) {
   const { judgment } = item;
   if (!judgment) return isUnconfirmed(item) ? <StatusTag tone="danger">{unconfirmedLabel}</StatusTag> : <span className="muted">—</span>;
-  return <StatusTag tone={judgment.decision === 'error' ? 'error' : 'info'}>{decisionLabels[judgment.decision]}</StatusTag>;
+  return <StatusTag tone={judgment.decision === 'error' ? 'error' : 'info'}>{recordedDecisionLabels[judgment.decision]}</StatusTag>;
 }

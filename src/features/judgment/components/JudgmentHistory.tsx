@@ -1,5 +1,5 @@
 import { formatDate } from '../../../utils/formatDate';
-import { decisionLabels, errorTypeLabels } from '../../inspections/constants';
+import { recordedDecisionLabels, errorTypeLabels } from '../../inspections/constants';
 import type { Inspection, Judgment } from '../../inspections/types';
 
 // 판정 기록(V1-410 "수정 기록 보존"). 재판정이 한 번이라도 있었던 건에만 보인다. 최신 판정부터 보여 준다.
@@ -17,7 +17,7 @@ export function JudgmentHistory({ item }: { item: Inspection }) {
           <li key={`${judgment.judgedAt}-${index}`} data-testid="judgment-history-entry">
             <span className="judgment-history-label">{current ? '현재 판정' : index === entries.length - 1 ? '최초 판정' : '변경 전 판정'}</span>
             <span>
-              <strong>{decisionLabels[judgment.decision]}</strong>
+              <strong>{recordedDecisionLabels[judgment.decision]}</strong>
               {judgment.errorType ? ` · ${errorTypeLabels[judgment.errorType]}` : ''}
               {judgment.decision === 'error' ? ` · 조치 ${judgment.actionDone ? '완료' : '미완료'}` : ''}
             </span>

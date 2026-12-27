@@ -11,7 +11,8 @@ import { setAlertSound, useAlerts } from '../../features/alerts/alertStore';
 import { AlertPopup } from '../../features/alerts/components/AlertPopup';
 import { DeviceStatusBanners } from '../../features/alerts/components/DeviceStatusBanners';
 import { summarizeDevices } from '../../features/inspections/deviceStatus';
-import { useDevices, useUnconfirmedCount } from '../../features/inspections/useInspectionStore';
+import { FeedConnectionBanner } from '../../features/inspections/components/FeedConnectionBanner';
+import { useLiveData } from '../../features/inspections/useInspectionStore';
 import { serverMode } from '../../lib/api/mode';
 import { DevMockPanel } from '../../mocks/DevMockPanel';
 import { UserMenu } from '../../features/auth/components/UserMenu';
@@ -36,8 +37,10 @@ function RealtimeSync() {
 
 /** 상단바의 장비 요약·알림음·미확인 건수. 실시간 검수 데이터를 쓴다. */
 function LiveStatus() {
-  const unconfirmed = useUnconfirmedCount();
-  const summary = summarizeDevices(useDevices());
+  const { counts, devices } = useLiveData();
+  // 서버에서 아직 받지 못했으면 0건으로 보이지 않게 한다.
+  const unconfirmed = counts?.total.unconfirmed;
+  const summary = counts ? summarizeDevices(devices) : { text: '장비 상태 확인 중', tone: 'info' };
   const { soundOn, popupOn } = useAlerts();
   const location = useLocation();
   const navigate = useNavigate();
@@ -78,10 +81,10 @@ function LiveStatus() {
         state={unconfirmedListState}
         onClick={openUnconfirmedList}
         className="unconfirmed-badge"
-        aria-label={`미확인 ${unconfirmed}건`}
+        aria-label={unconfirmed === undefined ? undefined : `미확인 ${unconfirmed}건`}
         data-testid="topbar-unconfirmed"
       >
-        미확인 <b>{unconfirmed}</b>건
+        {unconfirmed === undefined ? '미확인 확인 중' : <>미확인 <b>{unconfirmed}</b>건</>}
       </Link>
     </>
   );
@@ -92,7 +95,7 @@ export function AppLayout() {
 
   return (
     <div className="app-shell">
-      {!serverMode && <RealtimeSync />}
+      <RealtimeSync />
       <a className="skip-link" href="#main-content">본문으로 이동</a>
       <header className="topbar">
         <div className="topbar-main">
@@ -103,8 +106,7 @@ export function AppLayout() {
           </div>
           <div className="topbar-right">
             <span className="pharmacy" data-testid="topbar-pharmacy">{pharmacy?.name}</span>
-            {/* 서버 모드는 실시간 검수를 연결할 때까지 숨긴다. 가상 건수나 울리지 않는 알림음을 보여 주지 않는다. */}
-            {!serverMode && <LiveStatus />}
+            <LiveStatus />
             <UserMenu />
           </div>
         </div>
@@ -120,11 +122,11 @@ export function AppLayout() {
           })}
         </nav>
       </header>
-      <ConnectionBanner detail={serverMode ? '다시 연결되면 계속 사용할 수 있습니다.' : undefined} />
-      {!serverMode && <AlertPopup />}
+      {serverMode ? <FeedConnectionBanner /> : <ConnectionBanner />}
+      <AlertPopup />
       <main id="main-content" className="main-content" tabIndex={-1}>
         <DemoNotice />
-        {!serverMode && <DeviceStatusBanners />}
+        <DeviceStatusBanners />
         <FlashNotice />
         <Outlet />
         {import.meta.env.DEV && !serverMode && <DevMockPanel />}

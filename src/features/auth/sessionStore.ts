@@ -19,7 +19,7 @@ let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 function set(next: AuthState) { state = next; listeners.forEach(listener => listener()); }
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const subscribeAuth = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const getAuthState = () => state;
 
 /** 앱을 열 때 한 번 서버에 세션을 묻는다. 실패하면 다시 시도할 수 있다. */
@@ -61,7 +61,7 @@ export function markExpired() {
 
 setUnauthorizedHandler(markExpired);
 
-export function useAuth() { return useSyncExternalStore(subscribe, getAuthState, getAuthState); }
+export function useAuth() { return useSyncExternalStore(subscribeAuth, getAuthState, getAuthState); }
 
 /** 보호된 화면(RequirePharmacy 안)에서만 쓴다. 세션이 없으면 null. */
 export function useSession(): Session | null {

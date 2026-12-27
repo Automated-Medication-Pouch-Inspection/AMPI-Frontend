@@ -1,5 +1,5 @@
 import { ApiError } from '../lib/api/client';
-import { aiResultLabels, decisionLabels, errorTypeLabels, unconfirmedLabel } from '../features/inspections/constants';
+import { aiResultLabels, recordedDecisionLabels, errorTypeLabels, unconfirmedLabel } from '../features/inspections/constants';
 import { isAiAnomaly, isUnconfirmed, resultLabel } from '../features/inspections/inspectionRules';
 import type { Inspection } from '../features/inspections/types';
 import { isValidDate } from '../features/stats/statsRules';
@@ -135,7 +135,7 @@ const csvHeader = ['촬영 시각', '장비', '번호', '기준 개수', '검출
 function buildCsv(items: Inspection[]) {
   const rows = items.map(item => {
     const judgment = item.judgment;
-    const decision = judgment ? decisionLabels[judgment.decision] : isUnconfirmed(item) ? unconfirmedLabel : '';
+    const decision = judgment ? recordedDecisionLabels[judgment.decision] : isUnconfirmed(item) ? unconfirmedLabel : '';
     return [
       toLocal(item.capturedAt), item.deviceName, item.sequenceNo, item.expectedCount ?? '', item.detectedCount ?? '',
       item.aiResult ? aiResultLabels[item.aiResult] : resultLabel(item), decision,

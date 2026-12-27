@@ -38,7 +38,7 @@ function initialDevices(): Record<DeviceId, ServerDevice> {
     const seqs = demoInspections.filter(item => item.deviceId === device.id).map(item => Number(item.sequenceNo.slice(1)));
     result[device.id as DeviceId] = {
       components: { ...device.components },
-      session: { status: device.session.status, sessionNo: device.session.sessionNo },
+      session: { status: device.session.status, sessionNo: device.session.sessionNo ?? '' },
       masking: device.maskingStatus,
       offlineSince: device.offlineSince,
       nextSeq: Math.max(...seqs) + 1,

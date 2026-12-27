@@ -8,7 +8,7 @@ import { ApiError } from '../../../lib/api/client';
 import { formatTime } from '../../../utils/formatDate';
 import { useSession } from '../../auth/sessionStore';
 import { conflictCurrent, saveJudgment } from '../../inspections/api';
-import { decisionLabels, errorTypeLabels } from '../../inspections/constants';
+import { recordedDecisionLabels, errorTypeLabels } from '../../inspections/constants';
 import { isMaskingBlocked } from '../../inspections/masking';
 import type { Inspection, Judgment } from '../../inspections/types';
 import { findDevice, selectDeviceTimeline, useInspectionStore } from '../../inspections/useInspectionStore';
@@ -30,7 +30,7 @@ interface EditSession { kind: 'new' | 'revise'; baseVersion: number; initial?: F
 
 /** "박민준님이 14:33:02에 실제 오류(정제 부족)로 판정했습니다" 형식. 이름의 받침과 상관없이 맞도록 "님이"를 붙인다. */
 function describeJudgment(judgment: Judgment) {
-  const detail = judgment.errorType ? `${decisionLabels[judgment.decision]}(${errorTypeLabels[judgment.errorType]})` : decisionLabels[judgment.decision];
+  const detail = judgment.errorType ? `${recordedDecisionLabels[judgment.decision]}(${errorTypeLabels[judgment.errorType]})` : recordedDecisionLabels[judgment.decision];
   return `${judgment.judgedBy}님이 ${formatTime(judgment.judgedAt)}에 ${detail}로 판정했습니다`;
 }
 
@@ -265,7 +265,7 @@ function JudgmentScreen({ id }: { id: string }) {
       const saved = result.inspection.judgment!;
       const parts = [
         revised ? `${item.deviceName} ${item.sequenceNo} 판정을 변경했습니다` : `${item.deviceName} ${item.sequenceNo} 판정이 저장됐습니다`,
-        decisionLabels[saved.decision],
+        recordedDecisionLabels[saved.decision],
         saved.errorType ? errorTypeLabels[saved.errorType] : null,
         saved.judgedBy,
         formatTime(saved.judgedAt),

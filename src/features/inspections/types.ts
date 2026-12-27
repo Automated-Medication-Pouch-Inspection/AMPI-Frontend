@@ -11,7 +11,10 @@ export type AiResult = 'match' | 'suspected' | 'unreadable';
  * 확인이 필요한지는 inspectionRules.ts의 needsReview·isUnconfirmed로만 판단한다.
  */
 export type InspectionStatus = 'learning' | 'match' | 'anomaly' | 'unreadable' | 'pattern_unconfirmed';
+/** 화면에서 고를 수 있는 판정. */
 export type Decision = 'error' | 'false-positive';
+/** 저장된 판정. 서버의 예전 기록에는 확인 불가(unverifiable)도 있다. 새로 고를 수는 없다. */
+export type RecordedDecision = Decision | 'unverifiable';
 export type ErrorType = 'missing' | 'extra' | 'wrong-drug' | 'foreign' | 'packaging' | 'other';
 export type MaskingStatus = 'ok' | 'failed' | 'unknown';
 /** 장비 연결(구성 요소에서 계산). 하나라도 끊김이면 offline(V1-203), 연결 대기가 있으면 connecting. */
@@ -22,14 +25,18 @@ export type ComponentStatus = 'ok' | 'warning' | 'disconnected' | 'waiting';
 export type DeviceComponent = 'camera' | 'edge' | 'server';
 export type DeviceComponents = Record<DeviceComponent, ComponentStatus>;
 
-/** 검수 세션 상태(V1-303, V1-309~312). */
-export type SessionStatus = 'inspecting' | 'waiting-capture' | 'pattern-missing' | 'unreadable' | 'paused';
+/**
+ * 검수 세션 상태(V1-303, V1-309~312).
+ * idle: 진행 중인 검수가 없음(서버 모드). 새 검수를 시작한 뒤 첫 약포지를 기다리는 waiting-capture와 다르다.
+ */
+export type SessionStatus = 'idle' | 'inspecting' | 'waiting-capture' | 'pattern-missing' | 'unreadable' | 'paused';
 
 export interface DeviceSession {
   status: SessionStatus;
-  sessionNo: string;
-  /** 현재 세션 상태가 시작된 시각 */
-  since: string;
+  /** 화면에 적는 세션 번호. 서버는 아직 주지 않는다(null, 안건 S03-5). */
+  sessionNo: string | null;
+  /** 현재 세션 상태가 시작된 시각. 모르면 null */
+  since: string | null;
 }
 
 /** 장비 연결 중단 구간(V1-607·608). 복구되면 endedAt이 채워진다. */
@@ -47,7 +54,7 @@ export interface DeviceOutage {
 export interface Detection { x: number; y: number; width: number; height: number }
 
 export interface Judgment {
-  decision: Decision;
+  decision: RecordedDecision;
   errorType?: ErrorType;
   memo: string;
   actionDone?: boolean;
@@ -81,9 +88,11 @@ export interface Inspection {
 export interface Device {
   id: string;
   name: string;
-  mode: string;
-  pattern: string;
-  sessionNo: string;
+  /** 조제 모드. 서버는 주지 않는다(null). */
+  mode: string | null;
+  /** 기준 패턴(예: 3 → 2). 정해지지 않았으면 null */
+  pattern: string | null;
+  sessionNo: string | null;
   /** components에서 계산한 값. 직접 바꾸지 않는다. */
   connection: DeviceConnection;
   /** 장비 단위 마스킹 상태. 실패·알 수 없음이면 그 장비의 이미지는 모두 차단한다. */
@@ -91,6 +100,18 @@ export interface Device {
   offlineSince: string | null;
   components: DeviceComponents;
   session: DeviceSession;
+}
+
+/** 검수 건수. 서버 모드는 서버가 센 값을, 가상 데이터 모드는 화면이 가진 약포지로 센 값을 쓴다. */
+export interface InspectionCounts {
+  /** 오늘 촬영한 약포지 */
+  today: number;
+  /** 오늘 AI가 이상 가능성으로 분류한 약포지(판정한 뒤에도 남는다) */
+  todaySuspected: number;
+  /** 약사 판정이 필요한 약포지(날짜 제한 없음) */
+  unconfirmed: number;
+  /** 미확인 중 판독 불가 */
+  unconfirmedUnreadable: number;
 }
 
 /** 판정 저장 요청 본문. AI 오검출이면 errorType·actionDone을 넣지 않는다. */
