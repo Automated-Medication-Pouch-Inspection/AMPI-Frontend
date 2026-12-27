@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
-import { login } from '../api';
+import { serverMode } from '../../../lib/api/mode';
+import { login, logout } from '../api';
 import { landingPath, loginErrorMessage, signOutMessage, validateLogin, type AuthField as FieldName, type AuthFieldError } from '../authRules';
 import { FormField } from '../../../components/form/FormField';
 import { PasswordInput } from '../../../components/form/PasswordInput';
 import { SessionLoading } from '../components/RouteGuards';
-import { loadSession, setSession, useAuth } from '../sessionStore';
+import { loadSession, setLogoutFailed, setSession, useAuth } from '../sessionStore';
 import type { LoginState } from '../useSignOut';
 
 // S-01 로그인(V1-101). 로그인 버튼은 항상 활성(D-002와 같은 기준), 오류는 칸 옆에 표시하고 첫 오류 칸으로 포커스를 옮긴다.
@@ -24,10 +25,20 @@ export function LoginPage() {
   const [errors, setErrors] = useState<AuthFieldError[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [retryingLogout, setRetryingLogout] = useState(false);
   const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
+  const logoutFailed = auth.status === 'anonymous' && Boolean(auth.logoutFailed);
   useEffect(() => { void loadSession(); }, []);
+  // 잠자기에서 깬 직후처럼 끊긴 동안 로그아웃하지 못했으면, 연결됐을 때 스스로 다시 시도한다(공용 PC에 로그인이 남지 않게).
+  // 로그인을 보내는 중이면 하지 않는다. 늦게 닿은 로그아웃이 새 로그인을 끝낼 수 있다.
+  useEffect(() => {
+    if (!logoutFailed || pending) return;
+    const retry = () => void retryLogout();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  });
 
   if (auth.status === 'loading') return <SessionLoading />;
   // 이미 로그인했으면 로그인 화면을 건너뛴다(약국을 아직 고르지 않았으면 RequirePharmacy가 S-02로 보낸다).
@@ -59,12 +70,34 @@ export function LoginPage() {
     }
   }
 
+  /** byButton: 성공하면 누른 버튼이 사라지므로 키보드 위치를 이메일 칸으로 옮긴다. 스스로 다시 시도할 때는 옮기지 않는다. */
+  async function retryLogout(byButton = false) {
+    if (retryingLogout || pending) return;
+    setRetryingLogout(true);
+    try {
+      await logout();
+      setLogoutFailed(false);
+      if (byButton) focus('email');
+    } catch {
+      // 안내를 그대로 둔다. 다시 누를 수 있다.
+    } finally {
+      setRetryingLogout(false);
+    }
+  }
+
   return (
     <>
       <h1>로그인</h1>
       <p className="muted">약국에서 받은 계정의 이메일과 비밀번호를 입력하세요.</p>
       <div role="status" className="auth-status">
-        {state.reason && !formError && <p className="notice-inline" data-testid="login-reason">{signOutMessage(state.reason)}</p>}
+        {logoutFailed && (
+          <div className="notice-inline warning" data-testid="logout-failed">
+            <strong>서버에서 로그아웃하지 못했습니다</strong>
+            <p>이 브라우저에 로그인이 남아 있어 새로고침하면 다시 로그인된 화면이 열릴 수 있습니다. 자리를 비우기 전에 다시 시도하세요.</p>
+            <Button loading={retryingLogout} aria-disabled={retryingLogout || pending} onClick={() => void retryLogout(true)}>로그아웃 다시 시도</Button>
+          </div>
+        )}
+        {state.reason && !logoutFailed && !formError && <p className="notice-inline" data-testid="login-reason">{signOutMessage(state.reason)}</p>}
       </div>
       <div ref={formErrorRef} tabIndex={-1} role="alert" className="save-error-region">
         {formError && <div className="save-error" data-testid="login-error"><strong>로그인하지 못했습니다</strong><span>{formError}</span></div>}
@@ -112,7 +145,11 @@ export function LoginPage() {
       </form>
       <p className="auth-links"><Link to="/password-reset">비밀번호를 잊으셨나요?</Link></p>
       {/* 회원가입은 없다. 계정은 관리약사의 이메일 초대로만 만든다(V1-106). 약국의 첫 관리약사 발급은 회의 안건 37. */}
-      <p className="auth-signup-note muted small" data-testid="login-signup-note">계정이 없나요? 약국의 관리약사에게 초대를 요청하세요. 초대 메일의 링크에서 비밀번호를 정하면 바로 로그인할 수 있습니다.</p>
+      <p className="auth-signup-note muted small" data-testid="login-signup-note">
+        {serverMode
+          ? '계정이 없나요? 계정 초대 기능은 준비 중입니다. 서비스 담당자에게 문의하세요.'
+          : '계정이 없나요? 약국의 관리약사에게 초대를 요청하세요. 초대 메일의 링크에서 비밀번호를 정하면 바로 로그인할 수 있습니다.'}
+      </p>
     </>
   );
 }

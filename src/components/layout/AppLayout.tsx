@@ -12,6 +12,7 @@ import { AlertPopup } from '../../features/alerts/components/AlertPopup';
 import { DeviceStatusBanners } from '../../features/alerts/components/DeviceStatusBanners';
 import { summarizeDevices } from '../../features/inspections/deviceStatus';
 import { useDevices, useUnconfirmedCount } from '../../features/inspections/useInspectionStore';
+import { serverMode } from '../../lib/api/mode';
 import { DevMockPanel } from '../../mocks/DevMockPanel';
 import { UserMenu } from '../../features/auth/components/UserMenu';
 import { settingsEntry } from '../../features/settings/settingsEntry';
@@ -27,8 +28,14 @@ const tabIcons = {
 /** S-03이 이 값을 보고 "확인이 필요한 약포지" 목록으로 스크롤하고 포커스를 옮긴다(UnconfirmedList). */
 const unconfirmedListState = { focus: 'unconfirmed' };
 
-export function AppLayout() {
+/** 실시간 연결을 여닫는다. 화면에는 아무것도 그리지 않는다. */
+function RealtimeSync() {
   useRealtimeSync();
+  return null;
+}
+
+/** 상단바의 장비 요약·알림음·미확인 건수. 실시간 검수 데이터를 쓴다. */
+function LiveStatus() {
   const unconfirmed = useUnconfirmedCount();
   const summary = summarizeDevices(useDevices());
   const { soundOn, popupOn } = useAlerts();
@@ -48,10 +55,44 @@ export function AppLayout() {
     event.preventDefault();
     requestLeave(() => navigate('/live', { state: unconfirmedListState }));
   }
+
+  return (
+    <>
+      {/* 장비 요약을 누르면 장비 상태(S-06)로 간다. */}
+      <Link to="/devices" className={`device-summary ${summary.tone}`} data-testid="topbar-devices">{summary.text}</Link>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={soundOn}
+        aria-label="알림음"
+        className={`sound-toggle ${soundOn ? 'on' : 'off'}`}
+        onClick={() => setAlertSound(!soundOn)}
+      >
+        알림음 {soundOn ? '켜짐' : '꺼짐'}
+      </button>
+      {/* 공용 PC에서 누가 팝업을 껐는지 모르고 이상 건을 놓치지 않도록, 꺼진 동안에는 모든 화면에 표시한다. */}
+      {!popupOn && <Link to="/settings/notifications" onClick={openAlertSettings} className="popup-off-link" data-testid="topbar-popup-off">팝업 알림 꺼짐</Link>}
+      {/* 미확인 건수를 누르면 실시간 검수(S-03)의 미확인 목록으로 간다. */}
+      <Link
+        to="/live"
+        state={unconfirmedListState}
+        onClick={openUnconfirmedList}
+        className="unconfirmed-badge"
+        aria-label={`미확인 ${unconfirmed}건`}
+        data-testid="topbar-unconfirmed"
+      >
+        미확인 <b>{unconfirmed}</b>건
+      </Link>
+    </>
+  );
+}
+
+export function AppLayout() {
   const pharmacy = useSession()?.pharmacy;
 
   return (
     <div className="app-shell">
+      {!serverMode && <RealtimeSync />}
       <a className="skip-link" href="#main-content">본문으로 이동</a>
       <header className="topbar">
         <div className="topbar-main">
@@ -62,31 +103,8 @@ export function AppLayout() {
           </div>
           <div className="topbar-right">
             <span className="pharmacy" data-testid="topbar-pharmacy">{pharmacy?.name}</span>
-            {/* 장비 요약을 누르면 장비 상태(S-06)로 간다. */}
-            <Link to="/devices" className={`device-summary ${summary.tone}`} data-testid="topbar-devices">{summary.text}</Link>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={soundOn}
-              aria-label="알림음"
-              className={`sound-toggle ${soundOn ? 'on' : 'off'}`}
-              onClick={() => setAlertSound(!soundOn)}
-            >
-              알림음 {soundOn ? '켜짐' : '꺼짐'}
-            </button>
-            {/* 공용 PC에서 누가 팝업을 껐는지 모르고 이상 건을 놓치지 않도록, 꺼진 동안에는 모든 화면에 표시한다. */}
-            {!popupOn && <Link to="/settings/notifications" onClick={openAlertSettings} className="popup-off-link" data-testid="topbar-popup-off">팝업 알림 꺼짐</Link>}
-            {/* 미확인 건수를 누르면 실시간 검수(S-03)의 미확인 목록으로 간다. */}
-            <Link
-              to="/live"
-              state={unconfirmedListState}
-              onClick={openUnconfirmedList}
-              className="unconfirmed-badge"
-              aria-label={`미확인 ${unconfirmed}건`}
-              data-testid="topbar-unconfirmed"
-            >
-              미확인 <b>{unconfirmed}</b>건
-            </Link>
+            {/* 서버 모드는 실시간 검수를 연결할 때까지 숨긴다. 가상 건수나 울리지 않는 알림음을 보여 주지 않는다. */}
+            {!serverMode && <LiveStatus />}
             <UserMenu />
           </div>
         </div>
@@ -102,14 +120,14 @@ export function AppLayout() {
           })}
         </nav>
       </header>
-      <ConnectionBanner />
-      <AlertPopup />
+      <ConnectionBanner detail={serverMode ? '다시 연결되면 계속 사용할 수 있습니다.' : undefined} />
+      {!serverMode && <AlertPopup />}
       <main id="main-content" className="main-content" tabIndex={-1}>
         <DemoNotice />
-        <DeviceStatusBanners />
+        {!serverMode && <DeviceStatusBanners />}
         <FlashNotice />
         <Outlet />
-        {import.meta.env.DEV && <DevMockPanel />}
+        {import.meta.env.DEV && !serverMode && <DevMockPanel />}
       </main>
     </div>
   );

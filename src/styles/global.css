@@ -164,6 +164,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .auth-card > p { margin: 0; }
 .auth-card .notice-inline { margin: 0; }
 .auth-card .notice-inline p { margin: 4px 0 0; }
+.auth-card .notice-inline .ant-btn { margin-top: 10px; }
 .auth-status:empty { display: none; }
 .auth-links { text-align: center; }
 .auth-links .ant-btn-link { padding: 0; }

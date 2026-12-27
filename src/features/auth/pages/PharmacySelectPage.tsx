@@ -4,7 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { selectPharmacy } from '../api';
-import { OPERATOR_HOME, safeReturnPath } from '../authRules';
+import { OPERATOR_HOME, pharmacyErrorMessage, safeReturnPath } from '../authRules';
 import { setSession, useSession } from '../sessionStore';
 import { useSignOut, type LoginState } from '../useSignOut';
 
@@ -41,11 +41,7 @@ export function PharmacySelectPage() {
       setPendingId(null);
       const kind = cause instanceof ApiError ? cause.kind : 'server';
       if (kind === 'unauthorized') { signOut('expired'); return; }
-      setError(kind === 'forbidden'
-        ? '이 약국에 접근할 권한이 없습니다. 소속이 바뀌었을 수 있으니 관리약사에게 확인하세요.'
-        : kind === 'network'
-          ? '네트워크 연결이 끊겨 약국을 선택하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.'
-          : '서버 오류로 약국을 선택하지 못했습니다. 잠시 후 다시 시도하세요.');
+      setError(pharmacyErrorMessage(kind));
       requestAnimationFrame(() => errorRef.current?.focus());
     }
   }

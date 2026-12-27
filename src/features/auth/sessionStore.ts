@@ -9,7 +9,8 @@ export type AuthState =
   | { status: 'loading' }
   | { status: 'error' }
   /** signOut: 이 탭에서 로그아웃한 이유와 돌아갈 주소. 없으면 처음부터 로그인하지 않은 상태. */
-  | { status: 'anonymous'; signOut?: { reason: SignOutReason; from?: string } }
+  /** logoutFailed: 서버에 로그아웃이 닿지 않아 로그인 쿠키가 남아 있을 수 있다. */
+  | { status: 'anonymous'; signOut?: { reason: SignOutReason; from?: string }; logoutFailed?: boolean }
   /** expired: 화면을 쓰는 중에 서버가 401을 돌려줬다. 다시 로그인하라는 창을 띄운다. */
   | { status: 'authenticated'; session: Session; expired: boolean };
 
@@ -47,6 +48,11 @@ export async function refreshSession() {
  * (세션 저장소 갱신이 라우터 이동보다 먼저 그려지므로, 이동 state를 여기서 함께 넘긴다).
  */
 export function clearSession(signOut?: { reason: SignOutReason; from?: string }) { set({ status: 'anonymous', signOut }); }
+
+/** 서버 로그아웃 실패 여부. 그사이 다시 로그인했으면 새 세션이 앞 세션을 대신하므로 알리지 않는다. */
+export function setLogoutFailed(logoutFailed: boolean) {
+  if (state.status === 'anonymous') set({ ...state, logoutFailed });
+}
 
 /** 401을 받으면 세션 만료 창을 띄운다. 로그인 화면으로 바로 보내지 않아 입력 중인 내용을 볼 수 있게 한다. */
 export function markExpired() {

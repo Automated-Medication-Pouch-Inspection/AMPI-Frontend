@@ -1,0 +1,307 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page, Route } from '@playwright/test';
+import { expect, openUserMenu, test } from './fixtures';
+
+// 서버 모드(VITE_API_MODE=server)의 로그인·복원·약국 선택·로그아웃과 연결 전 화면.
+// 백엔드 응답은 여기서 흉내 낸다(형식은 AMPI-Backend의 app/schemas/auth.py 기준). 실제 서버로 확인한 결과를 대신하지 않는다.
+
+test.use({ signedIn: false, allowedConsole: ['Failed to load resource'] });
+
+const ph1 = { id: '70000000-0000-4000-8000-000000000001', name: '시험약국' };
+const ph2 = { id: '70000000-0000-4000-8000-000000000002', name: '둘째약국' };
+const PASSWORD = 'test-only-password1';
+
+interface Options { pharmacies?: typeof ph1[]; role?: string }
+interface Call { method: string; path: string; body: unknown; contentType: string | null }
+
+const fail = (route: Route, status: number, detail: unknown) => route.fulfill({ status, json: { detail } });
+
+/** 흉내 낸 백엔드. 로그인 상태는 여기서 들고 있어 새로고침해도 남는다(쿠키 역할). override로 응답을 바꾼다. */
+async function fakeServer(page: Page, { pharmacies = [ph1], role = 'manager' }: Options = {}) {
+  const server = {
+    signedIn: false,
+    selected: null as string | null,
+    calls: [] as Call[],
+    override: {} as Record<string, ((route: Route) => Promise<void>) | undefined>,
+  };
+  const session = () => {
+    const pharmacy = pharmacies.find(item => item.id === server.selected) ?? null;
+    return { user: { id: 'u-1', name: '시험약사', email: 'tester@example.com', role: pharmacy ? role : 'pharmacist' }, pharmacies, pharmacy };
+  };
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const key = `${request.method()} ${path}`;
+    server.calls.push({ method: request.method(), path, body: request.postData() ? request.postDataJSON() : null, contentType: await request.headerValue('content-type') });
+    const custom = server.override[key];
+    if (custom) return custom(route);
+    switch (key) {
+      case 'POST /api/v1/auth/session':
+        server.signedIn = true;
+        server.selected = pharmacies.length === 1 ? pharmacies[0].id : null;
+        return route.fulfill({ json: session() });
+      case 'GET /api/v1/auth/session':
+        return server.signedIn ? route.fulfill({ json: session() }) : fail(route, 401, 'authentication_required');
+      case 'PUT /api/v1/auth/session/pharmacy':
+        server.selected = request.postDataJSON().pharmacyId;
+        return route.fulfill({ json: session() });
+      case 'POST /api/v1/auth/logout':
+        if (!server.signedIn) return fail(route, 401, 'authentication_required');
+        server.signedIn = false;
+        return route.fulfill({ status: 204 });
+      default:
+        return fail(route, 404, 'unexpected_request');
+    }
+  });
+  return server;
+}
+
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('이메일').fill('tester@example.com');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+}
+
+const pendingTitle = (page: Page, title: string) => expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+
+test('약국이 한 곳이면 바로 들어가고, 새로고침해도 유지되고, 로그아웃하면 끝난다', async ({ page }) => {
+  const server = await fakeServer(page);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/live$/);
+  await expect(page.getByTestId('topbar-pharmacy')).toHaveText('시험약국');
+  expect(server.calls.find(call => call.method === 'POST')).toEqual({
+    method: 'POST', path: '/api/v1/auth/session', body: { email: 'tester@example.com', password: PASSWORD }, contentType: 'application/json',
+  });
+
+  await page.reload();
+  await expect(page.getByTestId('topbar-pharmacy')).toHaveText('시험약국');
+
+  // 비밀번호와 로그인 정보를 브라우저 저장소에 남기지 않는다.
+  const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  expect(stored).not.toContain('tester@example.com');
+  expect(stored).not.toContain(PASSWORD);
+
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '로그아웃' }).click();
+  await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
+  await expect(page.getByTestId('logout-failed')).toHaveCount(0);
+  await expect.poll(() => server.signedIn).toBe(false);
+  await page.goto('/history');
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('약국이 여러 곳이면 고르고, 고른 약국이 새로고침 뒤에도 남는다', async ({ page }) => {
+  const server = await fakeServer(page, { pharmacies: [ph1, ph2] });
+  await signIn(page);
+  await expect(page).toHaveURL(/\/select-pharmacy$/);
+  await page.getByRole('button', { name: '둘째약국' }).click();
+  await expect(page.getByTestId('topbar-pharmacy')).toHaveText('둘째약국');
+  expect(server.calls.find(call => call.method === 'PUT')?.body).toEqual({ pharmacyId: ph2.id });
+  await page.reload();
+  await expect(page.getByTestId('topbar-pharmacy')).toHaveText('둘째약국');
+});
+
+test('약국 선택이 거절되면 이유를 구분해 알린다', async ({ page }) => {
+  const server = await fakeServer(page, { pharmacies: [ph1, ph2] });
+  await signIn(page);
+  server.override['PUT /api/v1/auth/session/pharmacy'] = route => fail(route, 403, 'pharmacy_access_denied');
+  await page.getByRole('button', { name: '둘째약국' }).click();
+  await expect(page.getByTestId('pharmacy-error')).toContainText('접근할 권한이 없습니다');
+  server.override['PUT /api/v1/auth/session/pharmacy'] = route => fail(route, 403, 'untrusted_origin');
+  await page.getByRole('button', { name: '둘째약국' }).click();
+  await expect(page.getByTestId('pharmacy-error')).toContainText('허용되지 않은 웹 주소');
+});
+
+const loginFailures: [string, (route: Route) => Promise<void>, string][] = [
+  ['401', route => fail(route, 401, 'invalid_credentials'), '이메일 또는 비밀번호가 올바르지 않습니다'],
+  ['403 허용되지 않은 주소', route => fail(route, 403, 'untrusted_origin'), '계정 문제가 아닙니다'],
+  ['422', route => fail(route, 422, [{ type: 'value_error', loc: ['body', 'email'], msg: 'invalid' }]), '형식을 받아들이지 않았습니다'],
+  ['503', route => fail(route, 503, 'database_not_configured'), '서버 오류로 로그인하지 못했습니다'],
+  ['200이지만 화면 HTML', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>AMPI</title>' }), '서버 오류로 로그인하지 못했습니다'],
+  ['200이지만 형식이 다름', route => route.fulfill({ json: { user: null } }), '서버 오류로 로그인하지 못했습니다'],
+  ['연결 끊김', route => route.abort(), '네트워크 연결이 끊겨'],
+];
+for (const [name, respond, message] of loginFailures) {
+  test(`로그인 실패 안내: ${name}`, async ({ page }) => {
+    const server = await fakeServer(page);
+    server.override['POST /api/v1/auth/session'] = respond;
+    await signIn(page);
+    await expect(page.getByTestId('login-error')).toContainText(message);
+    await expect(page).toHaveURL(/\/login$/);
+  });
+}
+
+test('로그인 상태를 확인하지 못하면 로그아웃으로 다루지 않고 다시 시도하게 한다', async ({ page }) => {
+  const server = await fakeServer(page);
+  server.signedIn = true;
+  server.selected = ph1.id;
+  server.override['GET /api/v1/auth/session'] = route => fail(route, 500, 'internal');
+  await page.goto('/live');
+  await expect(page.getByText('로그인 상태를 확인하지 못했습니다')).toBeVisible();
+  server.override = {};
+  await page.getByRole('button', { name: '다시 시도' }).click();
+  await expect(page.getByTestId('topbar-pharmacy')).toHaveText('시험약국');
+});
+
+test('서버에 로그아웃이 닿지 않으면 알리고 다시 시도한다', async ({ page }) => {
+  const server = await fakeServer(page);
+  await signIn(page);
+  await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
+  server.override['POST /api/v1/auth/logout'] = route => route.abort();
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '로그아웃' }).click();
+  await expect(page.getByTestId('logout-failed')).toContainText('서버에서 로그아웃하지 못했습니다');
+  server.override = {};
+  await page.getByRole('button', { name: '로그아웃 다시 시도' }).press('Enter');
+  await expect(page.getByTestId('logout-failed')).toHaveCount(0);
+  await expect(page.getByLabel('이메일')).toBeFocused();
+  await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
+  expect(server.signedIn).toBe(false);
+});
+
+test('로그아웃이 끝나기 전에 다시 로그인하면 로그아웃을 먼저 기다린다', async ({ page }) => {
+  const server = await fakeServer(page);
+  await signIn(page);
+  await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
+  let finishLogout = () => {};
+  const held = new Promise<void>(resolve => { finishLogout = resolve; });
+  server.override['POST /api/v1/auth/logout'] = async route => { await held; server.signedIn = false; await route.fulfill({ status: 204 }); };
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '로그아웃' }).click();
+  await page.getByLabel('이메일').fill('tester@example.com');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await expect(page.getByRole('button', { name: '로그인 중…' })).toBeVisible();
+  const logins = () => server.calls.filter(call => call.method === 'POST' && call.path === '/api/v1/auth/session').length;
+  expect(logins()).toBe(1);
+  finishLogout();
+  await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
+  expect(logins()).toBe(2);
+  expect(server.signedIn).toBe(true);
+});
+
+/** 로그아웃이 서버에 닿지 않아 경고가 뜬 로그인 화면까지 간다. */
+async function failLogout(page: Page) {
+  const server = await fakeServer(page);
+  await signIn(page);
+  await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
+  server.override['POST /api/v1/auth/logout'] = route => route.abort();
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '로그아웃' }).click();
+  await expect(page.getByTestId('logout-failed')).toBeVisible();
+  server.override = {};
+  return server;
+}
+
+test('로그아웃하지 못한 뒤 네트워크가 다시 연결되면 스스로 로그아웃한다', async ({ page, context }) => {
+  const server = await failLogout(page);
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(page.getByTestId('logout-failed')).toHaveCount(0);
+  expect(server.signedIn).toBe(false);
+});
+
+test('다시 로그인하는 중에는 로그아웃을 다시 시도하지 않는다', async ({ page }) => {
+  const server = await failLogout(page);
+  let finishLogin = () => {};
+  const held = new Promise<void>(resolve => { finishLogin = resolve; });
+  await page.route('**/api/v1/auth/session', async route => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  await page.getByLabel('이메일').fill('tester@example.com');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await expect(page.getByRole('button', { name: '로그인 중…' })).toBeVisible();
+  const logouts = () => server.calls.filter(call => call.path === '/api/v1/auth/logout').length;
+  const before = logouts();
+  await page.getByRole('button', { name: '로그아웃 다시 시도' }).click({ force: true });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  finishLogin();
+  await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
+  expect(logouts()).toBe(before);
+  expect(server.signedIn).toBe(true);
+});
+
+test('서버가 답하지 않으면 기다리기를 끝내고 다시 시도하게 한다', async ({ page }) => {
+  // 30초를 기다리지 않도록 제한 시간만 줄인다. 요청에 제한 시간이 없으면 이 검사는 실패한다.
+  await page.addInitScript(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = () => timeout(300);
+  });
+  const server = await fakeServer(page);
+  server.override['GET /api/v1/auth/session'] = () => new Promise(() => {});
+  await page.goto('/live');
+  await expect(page.getByText('로그인 상태를 확인하지 못했습니다')).toBeVisible();
+});
+
+const pendingScreens: [string, string, 'not-connected' | 'preparing'][] = [
+  ['/live', '실시간 검수', 'not-connected'],
+  ['/inspections/DEMO-001', '약포지 판정', 'not-connected'],
+  ['/history', '검수 이력', 'not-connected'],
+  ['/devices', '장비 상태', 'not-connected'],
+  ['/devices/device-1', '장비 상태', 'not-connected'],
+  ['/stats', '통계', 'preparing'],
+  ['/accounts', '계정 관리', 'preparing'],
+  ['/settings/subscription', '구독 및 라이선스', 'preparing'],
+  ['/admin', '운영자 콘솔', 'preparing'],
+];
+test('연결하지 않은 화면은 가상 값 대신 안내를 보여 주고, 만료 창을 띄우지 않는다', async ({ page }) => {
+  await fakeServer(page);
+  await signIn(page);
+  await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
+  for (const [path, title, reason] of pendingScreens) {
+    await page.goto(path);
+    await pendingTitle(page, title);
+    await expect(page.getByTestId(`pending-${reason}`)).toBeVisible();
+    await expect(page.getByText('서버 연결 중 ·')).toBeVisible();
+    for (const id of ['topbar-devices', 'topbar-unconfirmed', 'session-expired']) await expect(page.getByTestId(id)).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(/시연|1호기|DEMO-/);
+  }
+  await page.goto('/settings/notifications');
+  await expect(page.getByText('준비 중입니다. 서버에 이 기능이 생기면 보여 드립니다.')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/시연|1호기/);
+});
+
+test('비밀번호 재설정과 초대 수락은 준비 중으로 안내하고 가상 계정을 보여 주지 않는다', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/login');
+  await expect(page.getByTestId('login-signup-note')).toContainText('준비 중');
+  await expect(page.locator('body')).not.toContainText('medilux.test');
+  await page.getByRole('link', { name: '비밀번호를 잊으셨나요?' }).click();
+  await expect(page.getByTestId('pending-preparing')).toBeVisible();
+  await page.goto('/invite?token=x');
+  await expect(page.getByTestId('pending-preparing')).toBeVisible();
+});
+
+for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
+  test(`${width}px: 가로로 넘치지 않고 접근성 위반이 없다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const server = await fakeServer(page, { pharmacies: [ph1, ph2] });
+    const check = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+      expect(violations.map(item => `${item.id}: ${item.nodes[0].html.slice(0, 120)}`)).toEqual([]);
+    };
+    server.override['POST /api/v1/auth/session'] = route => fail(route, 403, 'untrusted_origin');
+    await signIn(page);
+    await expect(page.getByTestId('login-error')).toBeVisible();
+    await check();
+    server.override = {};
+    await signIn(page);
+    await pendingTitle(page, '약국 선택');
+    await check();
+    await page.getByRole('button', { name: '시험약국' }).click();
+    await pendingTitle(page, '실시간 검수');
+    await check();
+    await page.goto('/settings/notifications');
+    await pendingTitle(page, '알림 및 개인정보');
+    await check();
+    server.override['POST /api/v1/auth/logout'] = route => route.abort();
+    await openUserMenu(page);
+    await page.getByRole('menuitem', { name: '로그아웃' }).click();
+    await expect(page.getByTestId('logout-failed')).toBeVisible();
+    await check();
+  });
+}
