@@ -4,6 +4,13 @@
 export type InspectionId = string;
 
 export type AiResult = 'match' | 'suspected' | 'unreadable';
+/**
+ * 서버가 정하는 약포지 상태(백엔드 PouchStatus와 같은 이름).
+ * - learning: 기준 수량을 배우는 중. 아직 비교하지 않았으므로 이상도 정상도 아니다.
+ * - pattern_unconfirmed: 기준을 정하지 못한 채 검수가 끝남. 약사 확인이 필요하다.
+ * 확인이 필요한지는 inspectionRules.ts의 needsReview·isUnconfirmed로만 판단한다.
+ */
+export type InspectionStatus = 'learning' | 'match' | 'anomaly' | 'unreadable' | 'pattern_unconfirmed';
 export type Decision = 'error' | 'false-positive';
 export type ErrorType = 'missing' | 'extra' | 'wrong-drug' | 'foreign' | 'packaging' | 'other';
 export type MaskingStatus = 'ok' | 'failed' | 'unknown';
@@ -55,9 +62,13 @@ export interface Inspection {
   /** 장비별 표시 번호(예: #0142). 주소에는 쓰지 않는다. */
   sequenceNo: string;
   capturedAt: string;
-  expectedCount: number;
+  /** 기준 수량. 기준이 정해지기 전이면 null. 화면에는 inspectionRules.ts의 문구 함수로 적는다. */
+  expectedCount: number | null;
+  /** 검출 수량. 0은 0정, null은 판독 불가. */
   detectedCount: number | null;
-  aiResult: AiResult;
+  /** AI 비교 결과. learning·pattern_unconfirmed이면 null. */
+  aiResult: AiResult | null;
+  status: InspectionStatus;
   detections: Detection[];
   image: { url: string | null; maskingStatus: MaskingStatus };
   judgment: Judgment | null;

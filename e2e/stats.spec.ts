@@ -142,6 +142,27 @@ test.describe('5-2단계 통계', () => {
     await expect(page.getByRole('status').filter({ hasText: 'CSV 파일을 내려받았습니다' })).toHaveCount(1);
   });
 
+  test('기준을 배우는 중·기준 미확정은 AI 이상 건수에 넣지 않고, CSV에는 상태 이름과 빈 기준으로 적음', async ({ page }) => {
+    await page.goto('/live');
+    await openDevPanel(page);
+    // 1호기는 기준을 정하지 못하고 끝남(#0145), 2호기는 아직 배우는 중(#0128)
+    await page.getByRole('button', { name: '1호기 새 검수: 기준 배우기 시작' }).click();
+    await page.getByRole('button', { name: '1호기 촬영: 이상 가능성' }).click();
+    await page.getByRole('button', { name: '1호기 기준 없이 검수 끝남' }).click();
+    await page.getByRole('button', { name: '2호기 새 검수: 기준 배우기 시작' }).click();
+    await page.getByRole('button', { name: '2호기 촬영: 이상 가능성' }).click();
+    await expect(page.getByTestId('topbar-unconfirmed')).toHaveAttribute('aria-label', '미확인 4건');
+    await expect(page.locator('.summary-card').first()).toContainText('17');
+    await softNavigate(page, '/stats');
+    await waitStats(page);
+    await expect(page.getByTestId('stats-total')).toContainText('17포');
+    await expect(page.getByTestId('stats-anomaly')).toContainText('AI 이상 가능성 3 · 판독 불가 1');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV 내보내기' }).click()]);
+    const lines = (await readDownload(download)).toString('utf8').trim().split('\r\n');
+    expect(lines.find(line => line.includes('#0145'))).toMatch(/,1호기,#0145,,1,기준 미확정,미확인,,,$/);
+    expect(lines.find(line => line.includes('#0128'))).toMatch(/,2호기,#0128,,1,기준을 배우는 중,,,,$/);
+  });
+
   test('PDF: 내려받기와 실패 후 다시 시도', async ({ page }) => {
     await page.goto('/live');
     await openDevPanel(page);

@@ -1,5 +1,6 @@
 import { ApiError } from '../lib/api/client';
 import type { Decision, Device, DeviceComponents, DeviceConnection, DeviceOutage, HistoryPage, HistorySearch, Inspection, InspectionId, Judgment, JudgmentConflict, JudgmentInput, SaveResult } from '../features/inspections/types';
+import { isUnconfirmed, needsReview } from '../features/inspections/inspectionRules';
 import type { RealtimeEvent, RealtimeLinkStatus } from '../features/inspections/realtimeEvents';
 import { requireMockUser } from './mockAuth';
 import { DEMO_TODAY, demoArchive, demoDevices, demoInspections, shiftDate } from './inspections';
@@ -92,6 +93,17 @@ export function applyRealtimeEvent(event: RealtimeEvent) {
     case 'inspection.created':
       if (!inspections.some(item => item.id === event.inspection.id)) inspections = [...inspections, event.inspection];
       break;
+    case 'inspection.updated': {
+      // 기준이 정해지거나 검수가 끝나 결과가 바뀜. 약사 판정이 아니라서 version이 같아도 반영한다.
+      // version이 더 낮으면 이 화면이 이미 가진 판정보다 먼저 만들어진 내용이므로 버린다(저장한 판정이 사라지지 않게).
+      const next = event.inspection;
+      const updated = (item: Inspection) => item.id === next.id && next.version >= item.version ? next : item;
+      // 화면에 없던 약포지면 더한다. 버리면 뒤늦게 이상이 된 약포지를 놓친다.
+      if (!findServerInspection(next.id)) inspections = [...inspections, next];
+      inspections = inspections.map(updated);
+      archive = archive.map(updated);
+      break;
+    }
     case 'inspection.judged': {
       // 다른 약사의 저장. 이미 더 새로운 판정을 갖고 있으면 무시한다.
       const next = event.inspection;
@@ -155,7 +167,7 @@ export function setDevOptions(patch: Partial<DevOptions>) {
 }
 
 export function countUnconfirmed(items: Inspection[]) {
-  return items.filter(item => item.aiResult !== 'match' && !item.judgment).length;
+  return items.filter(isUnconfirmed).length;
 }
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -213,7 +225,7 @@ export async function saveJudgment(id: InspectionId, input: JudgmentInput): Prom
   if (current.version !== input.version) throw new ApiError('conflict', 409, undefined, { current } satisfies JudgmentConflict);
   // 권한은 서버가 검사한다. 화면은 버튼을 숨기지 않고 403을 안내한다.
   if (current.judgment && dev.forbidRejudge) throw new ApiError('forbidden', 403);
-  if (current.aiResult === 'match') throw new ApiError('validation', 422);
+  if (!needsReview(current)) throw new ApiError('validation', 422);
   if (input.decision === 'error' && !input.errorType) throw new ApiError('validation', 422);
   const saved = withJudgment(current, {
     decision: input.decision,
@@ -259,7 +271,7 @@ export async function queryHistory(search: HistorySearch): Promise<HistoryPage> 
     .filter(item => !search.aiResult || item.aiResult === search.aiResult)
     .filter(item => !search.decision || item.judgment?.decision === search.decision)
     .filter(item => !search.errorType || (item.judgment?.decision === 'error' && item.judgment.errorType === search.errorType))
-    .filter(item => !search.unconfirmedOnly || (item.aiResult !== 'match' && !item.judgment))
+    .filter(item => !search.unconfirmedOnly || isUnconfirmed(item))
     .sort((a, b) => b.capturedAt.localeCompare(a.capturedAt));
   const lastPage = Math.max(1, Math.ceil(rows.length / search.pageSize));
   const page = Math.min(Math.max(1, search.page), lastPage);

@@ -3,16 +3,12 @@ import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { requestLeave } from '../../../components/ui/leaveGuard';
 import { formatTime } from '../../../utils/formatDate';
-import { aiResultLabels } from '../../inspections/constants';
+import { countText, isUnconfirmed, resultLabel } from '../../inspections/inspectionRules';
 import { canShowImage } from '../../inspections/masking';
 import { MaskedImage } from '../../inspections/components/MaskedImage';
-import { findDevice, isUnconfirmed, useInspectionStore } from '../../inspections/useInspectionStore';
+import { findDevice, useInspectionStore } from '../../inspections/useInspectionStore';
 import type { Inspection } from '../../inspections/types';
 import { clearAlerts, useAlerts } from '../alertStore';
-
-function countText(item: Inspection) {
-  return `기준 ${item.expectedCount}정 · 검출 ${item.detectedCount ?? '—'}`;
-}
 
 /**
  * 이상 알림(V1-605). 작업을 막지 않도록 모달이 아닌 화면 오른쪽 아래 카드로 띄우고 포커스를 빼앗지 않는다.
@@ -30,7 +26,7 @@ export function AlertPopup() {
 
   // 판정이 끝난 건은 알림에서 뺀다(다른 화면에서 저장한 경우).
   const items = pending
-    .map(id => inspections.find(item => item.id === id))
+    .map(alert => inspections.find(item => item.id === alert.id))
     .filter((item): item is Inspection => !!item && isUnconfirmed(item));
 
   function restoreFocus() {
@@ -49,6 +45,11 @@ export function AlertPopup() {
 
   function confirm() {
     if (items.length === 1) {
+      // 보고 있는 약포지가 이상으로 바뀐 경우다. 이동하면 저장 뒤 돌아갈 화면이 자기 자신이 되므로 알림만 닫는다.
+      if (location.pathname === `/inspections/${items[0].id}`) {
+        close();
+        return;
+      }
       const from = `${location.pathname}${location.search}`;
       requestLeave(() => {
         clearAlerts();
@@ -94,9 +95,10 @@ export function AlertPopup() {
   const single = items.length === 1 ? items[0] : null;
   const device = single ? findDevice(devices, single.deviceId) : undefined;
   const byDevice = Object.entries(items.reduce<Record<string, number>>((acc, item) => ({ ...acc, [item.deviceName]: (acc[item.deviceName] ?? 0) + 1 }), {}));
-  const title = single ? '확인이 필요한 약포지가 촬영됐습니다' : `새로 확인할 약포지가 ${items.length}건 있습니다`;
+  const late = pending.some(alert => alert.late && alert.id === single?.id);
+  const title = single ? (late ? '앞서 촬영한 약포지에 확인이 필요합니다' : '확인이 필요한 약포지가 촬영됐습니다') : `새로 확인할 약포지가 ${items.length}건 있습니다`;
   const announcement = !items.length ? '' : single
-    ? `${title}. ${single.deviceName} ${single.sequenceNo} ${aiResultLabels[single.aiResult]}`
+    ? `${title}. ${single.deviceName} ${single.sequenceNo} ${resultLabel(single)}`
     : `${title}. ${byDevice.map(([name, count]) => `${name} ${count}건`).join(', ')}`;
 
   return (
@@ -114,7 +116,7 @@ export function AlertPopup() {
                 ? <MaskedImage item={single} device={device} size="small" />
                 : <p className="alert-no-image" data-testid="alert-no-image">개인정보 보호를 위해 이미지를 표시하지 않습니다.</p>}
               <p className="alert-popup-detail">
-                <strong>{single.deviceName} · {single.sequenceNo}</strong> · AI {aiResultLabels[single.aiResult]} · {countText(single)} · {formatTime(single.capturedAt)} 촬영
+                <strong>{single.deviceName} · {single.sequenceNo}</strong> · {resultLabel(single)} · {countText(single)} · {formatTime(single.capturedAt)} 촬영
               </p>
             </div>
           ) : (

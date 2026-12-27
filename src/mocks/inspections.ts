@@ -1,4 +1,4 @@
-import type { AiResult, Detection, Device, ErrorType, Inspection, Judgment, MaskingStatus } from '../features/inspections/types';
+import type { AiResult, Detection, Device, ErrorType, Inspection, InspectionStatus, Judgment, MaskingStatus } from '../features/inspections/types';
 
 // 모든 값은 개발용 가상 데이터입니다. 실제 약품·처방·환자 정보가 아닙니다.
 // 이미지도 실제 촬영본이 아니라 코드로 그린 시연용 그림입니다.
@@ -48,12 +48,16 @@ interface Seed {
   device: 'device-1' | 'device-2';
   seq: number;
   time: string;
-  expected: number;
+  /** null: 기준이 아직 정해지지 않음 */
+  expected: number | null;
   detected: number | null;
-  ai: AiResult;
+  /** null: 기준을 배우는 중 */
+  ai: AiResult | null;
   masking?: MaskingStatus;
   judgment?: Judgment;
 }
+
+const statusOf: Record<AiResult, InspectionStatus> = { match: 'match', suspected: 'anomaly', unreadable: 'unreadable' };
 
 const seeds: Seed[] = [
   // 1호기: 최근 약포지 #0137~#0144, 이전 미확인 판독 불가 #0108
@@ -84,7 +88,7 @@ export const DEMO_TODAY = '2026-11-25';
 function toInspection(seed: Seed, date: string): Inspection {
   const device = demoDevices.find(item => item.id === seed.device)!;
   const sequenceNo = `#${String(seed.seq).padStart(4, '0')}`;
-  const drawn = seed.detected ?? seed.expected;
+  const drawn = seed.detected ?? seed.expected ?? 0;
   const masking = seed.masking ?? 'ok';
   return {
     id: seed.id,
@@ -95,6 +99,7 @@ function toInspection(seed: Seed, date: string): Inspection {
     expectedCount: seed.expected,
     detectedCount: seed.detected,
     aiResult: seed.ai,
+    status: seed.ai ? statusOf[seed.ai] : 'learning',
     detections: seed.detected === null ? [] : tabletPositions(drawn),
     // 마스킹이 정상이 아니면 서버는 URL을 주지 않아야 한다(계획 §3-3-5). 목 데이터도 같은 계약을 따른다.
     image: { url: masking === 'ok' ? demoImage(drawn, `${device.name} ${sequenceNo}`) : null, maskingStatus: masking },
@@ -105,7 +110,7 @@ function toInspection(seed: Seed, date: string): Inspection {
 }
 
 /** 실시간 이벤트(inspection.created)로 들어오는 새 촬영. 가상 이벤트 소스가 쓴다. */
-export function buildCapture(input: { id: string; deviceId: 'device-1' | 'device-2'; seq: number; capturedAt: string; expected: number; detected: number | null; ai: AiResult; masking: MaskingStatus }): Inspection {
+export function buildCapture(input: { id: string; deviceId: 'device-1' | 'device-2'; seq: number; capturedAt: string; expected: number | null; detected: number | null; ai: AiResult | null; masking: MaskingStatus }): Inspection {
   const [date, rest] = input.capturedAt.split('T');
   return toInspection({ id: input.id, device: input.deviceId, seq: input.seq, time: rest.slice(0, 8), expected: input.expected, detected: input.detected, ai: input.ai, masking: input.masking }, date);
 }

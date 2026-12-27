@@ -15,14 +15,14 @@ interface HistoryField {
 export const historyFields: readonly HistoryField[] = [
   { title: '촬영 시각', key: 'capturedAt', render: item => <span className="num">{formatDate(item.capturedAt)}</span> },
   { title: '장비 / 약포지', key: 'device', render: item => `${item.deviceName} · ${item.sequenceNo}` },
-  { title: '기준 / 검출', key: 'count', render: item => <span className="num">{item.expectedCount} / {item.detectedCount ?? '—'}</span> },
-  { title: 'AI 결과', key: 'ai', render: item => <AiResultTag result={item.aiResult} /> },
+  { title: '기준 / 검출', key: 'count', render: item => <span className="num">{item.expectedCount ?? '—'} / {item.detectedCount ?? '—'}</span> },
+  { title: 'AI 결과', key: 'ai', render: item => <AiResultTag item={item} /> },
   {
     title: '약사 판정',
     key: 'decision',
     render: item => (
       <span className="decision-cell">
-        <DecisionTag judgment={item.judgment} needsReview={item.aiResult !== 'match'} />
+        <DecisionTag item={item} />
         {item.judgment?.errorType && <span className="muted small">{errorTypeLabels[item.judgment.errorType]}</span>}
       </span>
     ),

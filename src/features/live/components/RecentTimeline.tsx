@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { AiResultTag } from '../../inspections/components/AiResultTag';
 import { DecisionTag } from '../../inspections/components/DecisionTag';
+import { needsReview } from '../../inspections/inspectionRules';
 import type { Device, Inspection } from '../../inspections/types';
 import { fromLive } from '../liveSelectors';
 
@@ -16,12 +17,12 @@ export function RecentTimeline({ device, items }: { device: Device; items: Inspe
         <ol className="timeline">
           {items.map(item => (
             <li key={item.id}>
-              <Link to={`/inspections/${item.id}`} state={fromLive} className={`timeline-item ${item.aiResult}`}>
+              <Link to={`/inspections/${item.id}`} state={fromLive} className={needsReview(item) ? 'timeline-item needs-review' : 'timeline-item'}>
                 <strong>{item.sequenceNo}</strong>
-                <span>기준 {item.expectedCount} · 검출 {item.detectedCount ?? '—'}</span>
+                <span>기준 {item.expectedCount ?? '—'} · 검출 {item.detectedCount ?? '—'}</span>
                 <span className="tag-row">
-                  <AiResultTag result={item.aiResult} />
-                  {item.aiResult !== 'match' && <DecisionTag judgment={item.judgment} />}
+                  <AiResultTag item={item} />
+                  {needsReview(item) && <DecisionTag item={item} />}
                 </span>
               </Link>
             </li>

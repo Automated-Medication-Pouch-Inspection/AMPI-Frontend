@@ -17,6 +17,15 @@ export interface InspectionCreatedEvent extends EventBase {
 }
 
 /**
+ * 이미 보낸 약포지의 검수 결과가 바뀜. 기준이 정해져 앞의 약포지를 다시 판정했거나, 기준 없이 검수가 끝났을 때 온다.
+ * 약사 판정이 아니므로 version은 그대로일 수 있다. 받는 쪽은 version이 같아도 반영한다.
+ */
+export interface InspectionUpdatedEvent extends EventBase {
+  type: 'inspection.updated';
+  inspection: Inspection;
+}
+
+/**
  * 다른 약사(또는 다른 탭)가 판정을 저장·변경함(계획 §5-3 inspection.judged). 저장 후의 검수 건 전체를 보낸다.
  * 받는 쪽은 version이 더 큰 경우에만 반영한다.
  */
@@ -46,11 +55,12 @@ export interface MaskingStatusEvent extends EventBase {
   status: MaskingStatus;
 }
 
-export type RealtimeEvent = InspectionCreatedEvent | InspectionJudgedEvent | DeviceStatusEvent | SessionStatusEvent | MaskingStatusEvent;
+export type RealtimeEvent = InspectionCreatedEvent | InspectionUpdatedEvent | InspectionJudgedEvent | DeviceStatusEvent | SessionStatusEvent | MaskingStatusEvent;
 
 /** 이벤트 본문(seq·occurredAt은 보내는 쪽이 붙인다). */
 export type RealtimeEventBody =
   | Omit<InspectionCreatedEvent, keyof EventBase>
+  | Omit<InspectionUpdatedEvent, keyof EventBase>
   | Omit<InspectionJudgedEvent, keyof EventBase>
   | Omit<DeviceStatusEvent, keyof EventBase>
   | Omit<SessionStatusEvent, keyof EventBase>

@@ -2,6 +2,7 @@ import { formatDate } from '../../../utils/formatDate';
 import { errorTypeLabels } from '../../inspections/constants';
 import { AiResultTag } from '../../inspections/components/AiResultTag';
 import { DecisionTag } from '../../inspections/components/DecisionTag';
+import { countText } from '../../inspections/inspectionRules';
 import type { Inspection } from '../../inspections/types';
 
 // 판정 정보: 장비·약포지, 촬영 시각, AI 결과, 저장된 약사 판정.
@@ -13,12 +14,12 @@ export function JudgmentInfo({ item }: { item: Inspection }) {
       <div><dt>촬영 시각</dt><dd>{formatDate(item.capturedAt)}</dd></div>
       <div>
         <dt>AI 결과</dt>
-        <dd><AiResultTag result={item.aiResult} /> 기준 {item.expectedCount}정 · 검출 {item.detectedCount ?? '—'}</dd>
+        <dd><AiResultTag item={item} /> {countText(item)}</dd>
       </div>
       <div>
         <dt>약사 판정</dt>
         <dd>
-          <DecisionTag judgment={judgment} needsReview={item.aiResult !== 'match'} />
+          <DecisionTag item={item} />
           {judgment && (
             <span className="muted">
               {judgment.errorType ? `${errorTypeLabels[judgment.errorType]} · ` : ''}

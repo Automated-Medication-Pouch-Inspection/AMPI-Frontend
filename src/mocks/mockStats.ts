@@ -1,5 +1,6 @@
 import { ApiError } from '../lib/api/client';
 import { aiResultLabels, decisionLabels, errorTypeLabels, unconfirmedLabel } from '../features/inspections/constants';
+import { isAiAnomaly, isUnconfirmed, resultLabel } from '../features/inspections/inspectionRules';
 import type { Inspection } from '../features/inspections/types';
 import { isValidDate } from '../features/stats/statsRules';
 import type { ExportFormat, StatsFile, StatsQuery, StatsResult } from '../features/stats/types';
@@ -73,12 +74,10 @@ function itemsIn(range: { from: string; to: string }) {
     .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
 }
 
-const isAnomaly = (item: Inspection) => item.aiResult !== 'match';
-
 function summarize(query: StatsQuery): { result: StatsResult; items: Inspection[] } {
   const resolved = resolve(query);
   const items = itemsIn(resolved.range);
-  const anomalies = items.filter(isAnomaly);
+  const anomalies = items.filter(isAiAnomaly);
   const judged = anomalies.filter(item => item.judgment);
   const counts = new Map<string, number>();
   let buckets: StatsResult['buckets'];
@@ -136,10 +135,10 @@ const csvHeader = ['촬영 시각', '장비', '번호', '기준 개수', '검출
 function buildCsv(items: Inspection[]) {
   const rows = items.map(item => {
     const judgment = item.judgment;
-    const decision = judgment ? decisionLabels[judgment.decision] : isAnomaly(item) ? unconfirmedLabel : '';
+    const decision = judgment ? decisionLabels[judgment.decision] : isUnconfirmed(item) ? unconfirmedLabel : '';
     return [
-      toLocal(item.capturedAt), item.deviceName, item.sequenceNo, item.expectedCount, item.detectedCount ?? '',
-      aiResultLabels[item.aiResult], decision,
+      toLocal(item.capturedAt), item.deviceName, item.sequenceNo, item.expectedCount ?? '', item.detectedCount ?? '',
+      item.aiResult ? aiResultLabels[item.aiResult] : resultLabel(item), decision,
       judgment?.decision === 'error' && judgment.errorType ? errorTypeLabels[judgment.errorType] : '',
       judgment?.judgedBy ?? '', judgment ? toLocal(judgment.judgedAt) : '',
     ].map(csvCell).join(',');

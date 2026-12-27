@@ -101,7 +101,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .timeline-item { min-height: 96px; display: grid; align-content: center; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; color: var(--text); }
 .timeline-item:hover { border-color: var(--primary); }
-.timeline-item.suspected, .timeline-item.unreadable { border-color: var(--warn-border-soft); background: var(--warn-bg-soft); }
+.timeline-item.needs-review { border-color: var(--warn-border-soft); background: var(--warn-bg-soft); }
 .timeline-item span { color: var(--muted); font-size: 13px; }
 .tag-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .tag-row .ant-tag { margin: 0; }

@@ -25,7 +25,7 @@ export function NeighborCaptures({ previous, next, device, pastRecord, entryStat
             <>
               <MaskedImage item={item} device={device} pastRecord={pastRecord} size="small" />
               <div className="capture-meta">
-                <AiResultTag result={item.aiResult} />
+                <AiResultTag item={item} />
                 <span className="muted">{formatTime(item.capturedAt)}</span>
               </div>
               <Link to={`/inspections/${item.id}`} state={entryState}>

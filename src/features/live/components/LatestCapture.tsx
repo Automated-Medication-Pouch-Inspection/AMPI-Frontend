@@ -3,6 +3,7 @@ import { formatTime } from '../../../utils/formatDate';
 import { AiResultTag } from '../../inspections/components/AiResultTag';
 import { MaskedImage } from '../../inspections/components/MaskedImage';
 import { sessionStatusMessages } from '../../inspections/constants';
+import { countText } from '../../inspections/inspectionRules';
 import { disconnectedText } from '../../inspections/deviceStatus';
 import type { RealtimeLinkStatus } from '../../inspections/realtimeEvents';
 import type { Device, Inspection } from '../../inspections/types';
@@ -57,10 +58,10 @@ export function LatestCapture({ device, latest, link, lastEventAt }: Props) {
             <MaskedImage item={latest} device={device} />
           </div>
           <div className="capture-meta" data-testid="capture-meta">
-            <AiResultTag result={latest.aiResult} />
+            <AiResultTag item={latest} />
             <span>
               {stalePrefix && <strong>{stalePrefix} · </strong>}
-              {latest.sequenceNo} · {formatTime(latest.capturedAt)} 촬영 · 기준 {latest.expectedCount}정 · 검출 {latest.detectedCount ?? '—'}
+              {latest.sequenceNo} · {formatTime(latest.capturedAt)} 촬영 · {countText(latest)}
             </span>
             <Link to={`/inspections/${latest.id}`} state={fromLive}>판정 화면 열기</Link>
           </div>
