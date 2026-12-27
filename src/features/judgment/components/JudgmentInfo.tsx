@@ -1,5 +1,5 @@
 import { formatDate } from '../../../utils/formatDate';
-import { errorTypeLabels } from '../../inspections/constants';
+import { cameraViewLabels, errorTypeLabels } from '../../inspections/constants';
 import { AiResultTag } from '../../inspections/components/AiResultTag';
 import { DecisionTag } from '../../inspections/components/DecisionTag';
 import { countText } from '../../inspections/inspectionRules';
@@ -14,7 +14,14 @@ export function JudgmentInfo({ item }: { item: Inspection }) {
       <div><dt>촬영 시각</dt><dd>{formatDate(item.capturedAt)}</dd></div>
       <div>
         <dt>AI 결과</dt>
-        <dd><AiResultTag item={item} /> {countText(item)}</dd>
+        <dd>
+          <AiResultTag item={item} /> {countText(item)}
+          {item.countMismatch && (
+            <span className="muted" data-testid="count-mismatch">
+              두 카메라의 검출 수량이 다릅니다({item.captures?.map(({ view, detectedCount }) => `${cameraViewLabels[view]} ${detectedCount ?? '—'}`).join(' · ')})
+            </span>
+          )}
+        </dd>
       </div>
       <div>
         <dt>약사 판정</dt>

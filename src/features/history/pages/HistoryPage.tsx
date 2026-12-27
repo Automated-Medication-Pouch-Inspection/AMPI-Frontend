@@ -2,7 +2,9 @@ import { Alert, Button, Grid, Skeleton } from 'antd';
 import { useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
-import { useDevices } from '../../inspections/useInspectionStore';
+import { serverMode } from '../../../lib/api/mode';
+import { useSession } from '../../auth/sessionStore';
+import { useLiveData } from '../../inspections/useInspectionStore';
 import { HistoryCards } from '../components/HistoryCards';
 import { HistoryTable } from '../components/HistoryTable';
 import { HistoryFilterForm } from '../components/HistoryFilterForm';
@@ -13,11 +15,18 @@ import { historyErrorMessage, useHistoryResults } from '../useHistoryResults';
 // S-05 검수 이력. 조건은 URL에 있어 새로고침·뒤로 가기·상세에서 복귀할 때 같은 조건과 결과로 돌아온다.
 // CSV·PDF 내보내기는 통계(S-11)에 있다(D-015).
 export function HistoryPage() {
+  // 다른 탭에서 약국을 바꾸면 이 화면을 연 채로 약국이 바뀐다. 이전 약국의 결과를 남기지 않고 다시 조회한다.
+  return <HistoryScreen key={useSession()?.pharmacy?.id} />;
+}
+
+function HistoryScreen() {
   usePageTitle('검수 이력');
   const mobile = Grid.useBreakpoint().xl === false;
-  const devices = useDevices();
+  // 장비 목록은 실시간 검수 데이터에 있다. 받기 전에는 주소의 장비 조건을 모르는 값으로 보고 지우지 않는다.
+  const live = useLiveData();
+  const devices = live.counts && live.devices;
   const [params, setParams] = useSearchParams();
-  const applied = parseHistoryQuery(params, devices.map(device => device.id));
+  const applied = parseHistoryQuery(params, devices?.map(device => device.id));
   const urlKey = queryKey(applied);
   const commit = useCallback((query: HistoryQuery, replace: boolean) => setParams(toSearchParams(query), { replace }), [setParams]);
   // 알 수 없는 값을 기본값으로 되돌렸으면 주소창도 정리된 조건으로 바꾼다(기록을 남기지 않는다).
@@ -59,7 +68,7 @@ export function HistoryPage() {
               {result && <> · <span className="num">{result.range.from === result.range.to ? result.range.from : `${result.range.from} ~ ${result.range.to}`}</span></>}
             </p>
           </div>
-          <span className="muted">시연 데이터</span>
+          {!serverMode && <span className="muted">시연 데이터</span>}
         </div>
 
         {error && (

@@ -1,57 +1,11 @@
-import AxeBuilder from '@axe-core/playwright';
-import type { Page, Route } from '@playwright/test';
+import type { Route } from '@playwright/test';
 import { expect, openUserMenu, test } from './fixtures';
-import { fail, fakeServer, NOW, ph1, ph2, signIn, TODAY, type FakeServer } from './serverFixtures';
+import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, feedOf, NOW, open, ph1, ph2, poll, popup, problem, readFailed, sounds, TODAY } from './serverFixtures';
 
 // 서버 모드의 실시간 검수(S-03)와 이상 알림. 백엔드 응답은 serverFixtures.ts가 흉내 낸다.
 // 3초마다 묻는 일을 기다리지 않도록 화면의 시계를 고정하고 앞으로 돌린다.
 
 test.use({ signedIn: false, allowedConsole: ['Failed to load resource'] });
-
-const popup = (page: Page) => page.getByTestId('alert-popup');
-const problem = (page: Page) => page.getByTestId('feed-problem');
-const feedOf = (server: FakeServer, id = ph1.id) => server.feeds[id];
-const readFailed = (route: Route) => route.abort();
-
-/** 소리를 내지 않고 알림음 횟수만 센다(알림음 한 번 = 두 음). */
-async function countSounds(page: Page) {
-  await page.addInitScript(() => {
-    const counter = window as unknown as { tones: number };
-    counter.tones = 0;
-    const create = AudioContext.prototype.createOscillator;
-    AudioContext.prototype.createOscillator = function (this: AudioContext) { counter.tones += 1; return create.call(this); };
-  });
-}
-const sounds = (page: Page) => page.evaluate(() => (window as unknown as { tones: number }).tones / 2);
-
-/** 로그인해서 실시간 검수 화면이 채워질 때까지 간다. prepare로 처음부터 있던 데이터를 넣는다. */
-async function open(page: Page, prepare: (server: FakeServer) => void = () => {}, pharmacies = [ph1], time = NOW) {
-  await page.clock.install({ time });
-  await countSounds(page);
-  const server = await fakeServer(page, { pharmacies });
-  prepare(server);
-  await signIn(page);
-  if (pharmacies.length > 1) await page.getByRole('button', { name: pharmacies[0].name }).click();
-  await expect(page.getByTestId('topbar-pharmacy')).toHaveText(pharmacies[0].name);
-  return server;
-}
-
-/** 다음 확인 시각까지 시계를 돌리고, 확인이 count번 끝날 때까지 기다린다. */
-async function poll(page: Page, server: FakeServer, count = 1) {
-  for (let i = 0; i < count; i++) {
-    const before = server.feedCalls().length;
-    await expect(async () => {
-      await page.clock.fastForward(3_000);
-      await expect.poll(() => server.feedCalls().length, { timeout: 300 }).toBeGreaterThan(before);
-    }).toPass({ timeout: 15_000 });
-  }
-}
-
-async function expectUnconfirmed(page: Page, count: number) {
-  await expect(page.getByTestId('topbar-unconfirmed')).toHaveText(`미확인 ${count}건`);
-  await expect(page.getByTestId('summary-unconfirmed')).toHaveText(String(count));
-  await expect(page.getByTestId('list-unconfirmed')).toHaveText(String(count));
-}
 
 test('스냅샷으로 화면을 채우고, 건수는 서버가 센 값을 쓰고, 이미 있던 미확인은 알리지 않는다', async ({ page }) => {
   const server = await open(page, ({ feeds }) => {
@@ -465,23 +419,10 @@ test('자정이 지나면 오늘 건수를 다시 받는다', async ({ page }) =
   await expect(page.getByTestId('summary-today')).toHaveText('0');
 });
 
-test('약포지 확인은 판정할 수 없다고 알리고 돌아올 길을 준다', async ({ page }) => {
-  await open(page, ({ feeds }) => { feeds[ph1.id].pouch('anomaly', { quiet: true }); });
-  await page.getByRole('link', { name: '조제실 장비 #0001 약포지 확인' }).click();
-  await expect(page.getByTestId('pending-judgment')).toContainText('미확인 목록에 그대로 남습니다');
-  await expect(page.getByTestId('topbar-unconfirmed')).toHaveText('미확인 1건');
-  await page.getByRole('link', { name: '실시간 검수로 돌아가기' }).click();
-  await expectUnconfirmed(page, 1);
-});
-
 for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
   test(`${width}px: 채워진 화면·알림·끊김에서 가로로 넘치지 않고 접근성 위반이 없다`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const check = async () => {
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
-      expect(violations.map(item => `${item.id}: ${item.nodes[0].html.slice(0, 120)}`)).toEqual([]);
-    };
+    const check = () => expectNoLayoutOrAxeProblem(page);
     const server = await open(page, item => { for (let i = 0; i < 25; i++) item.feeds[ph1.id].pouch('anomaly', { quiet: true }); });
     await expectUnconfirmed(page, 25);
     await check();

@@ -3,14 +3,14 @@ import type { GetRef } from 'antd';
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { decisionLabels, errorTypeLabels, errorTypes } from '../../inspections/constants';
 import type { Decision, ErrorType } from '../../inspections/types';
-import { isErrorDetailEnabled, type FieldError, type FieldName, type FormValues } from '../judgmentRules';
+import { isErrorDetailEnabled, type FieldError, type FieldName, type FormValues, type SaveProblem } from '../judgmentRules';
 
 interface Props {
   values: FormValues;
   onChange: (patch: Partial<FormValues>) => void;
   fieldErrors: FieldError[];
   saving: boolean;
-  saveError: string | null;
+  saveError: SaveProblem | null;
   onSave: () => void;
   /** 재판정이면 저장 버튼 문구를 바꾸고 변경 취소 버튼을 보여 준다. */
   revising?: boolean;
@@ -111,13 +111,9 @@ export const JudgmentForm = forwardRef<JudgmentFormHandle, Props>(function Judgm
       <div ref={saveErrorRef} tabIndex={-1} role="alert" className="save-error-region">
         {saveError && (
           <div className="save-error">
-            <strong>판정을 저장하지 못했습니다</strong>
-            <span>{saveError}</span>
-            <span className="muted small">
-              {revising
-                ? '입력한 내용은 그대로 있습니다. 저장된 판정은 바뀌지 않았습니다. 판정 변경 저장을 다시 누르세요.'
-                : '입력한 내용은 그대로 있습니다. 이 약포지는 미확인 상태로 남아 있습니다. 판정 저장을 다시 누르세요.'}
-            </span>
+            <strong>{saveError.title}</strong>
+            <span>{saveError.message}</span>
+            <span className="muted small">{saveError.note}</span>
           </div>
         )}
       </div>

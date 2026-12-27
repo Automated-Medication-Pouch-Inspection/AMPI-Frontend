@@ -5,9 +5,10 @@ const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, 
 /**
  * 화면이 원인별 문구를 고를 수 있도록 오류를 구분한다(계획 §4-3 저장 실패).
  * - untrusted-origin: 서버가 허용하지 않은 웹 주소에서 요청했다. 같은 403이지만 계정이나 권한 문제가 아니다.
+ * - pharmacy-changed: 이 로그인에서 고른 약국이 요청한 약국과 다르다. 다른 탭에서 약국을 바꾼 경우이고 권한 문제가 아니다.
  * - invalid-response: 서버가 성공이라고 답했지만 내용이 약속한 형식과 다르다(lib/api/parse.ts).
  */
-export type ApiErrorKind = 'network' | 'unauthorized' | 'forbidden' | 'untrusted-origin' | 'not-found' | 'conflict' | 'validation' | 'rate-limited' | 'server' | 'invalid-response';
+export type ApiErrorKind = 'network' | 'unauthorized' | 'forbidden' | 'untrusted-origin' | 'pharmacy-changed' | 'not-found' | 'conflict' | 'validation' | 'rate-limited' | 'server' | 'invalid-response';
 
 /** 서버가 답하지 않을 때 기다리는 최대 시간. 지나면 network 오류로 끝나 화면이 다시 시도하게 한다. */
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -27,6 +28,9 @@ export class ApiError extends Error {
     this.requestId = requestId;
     this.detail = detail;
   }
+
+  /** 서버의 오류 이름(예: pouch_not_reviewable). 같은 상태 코드의 이유를 나눌 때만 쓴다. */
+  get code() { return errorCode(this.detail); }
 }
 
 /** 서버의 오류 이름. FastAPI는 오류 본문을 { "detail": "..." }로 준다. 422의 detail은 목록이라 이름이 없다. */
@@ -38,7 +42,10 @@ function errorCode(body: unknown) {
 function kindFrom(status: number, code: string | null): ApiErrorKind {
   if (status === 401) return 'unauthorized';
   if (status === 403 && code === 'untrusted_origin') return 'untrusted-origin';
+  if (status === 403 && code === 'pharmacy_not_selected') return 'pharmacy-changed';
   if (status === 403) return 'forbidden';
+  // 소속이 해제된 약국은 404로 온다. 찾는 약포지가 없는 것과 다르다.
+  if (status === 404 && code === 'pharmacy_not_found') return 'forbidden';
   if (status === 404) return 'not-found';
   if (status === 409) return 'conflict';
   if (status === 422) return 'validation';

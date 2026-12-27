@@ -1,8 +1,9 @@
-import { Button, Checkbox } from 'antd';
+import { Button, Checkbox, Radio } from 'antd';
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { MaskedImage } from '../../inspections/components/MaskedImage';
+import { cameraViewLabels } from '../../inspections/constants';
 import { canShowImage } from '../../inspections/masking';
-import type { Device, Inspection } from '../../inspections/types';
+import type { CameraView, Device, Inspection } from '../../inspections/types';
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
@@ -14,7 +15,14 @@ const initialView: View = { zoom: 1, x: 0, y: 0 };
 
 // S-04 본 이미지. 확대·이동·검출 위치·초기화를 버튼과 키보드로도 쓸 수 있다(완료 조건 10·11, 핀치 불필요).
 // 마스킹 차단이면 이미지와 함께 모든 조작을 비활성으로 둔다(계획 §4-3).
-export function ImageViewer({ item, device, pastRecord = false }: { item: Inspection; device: Device | undefined; pastRecord?: boolean }) {
+// 서버가 위·아래 촬영본을 모두 주면 골라 볼 수 있다(임시값, 안건 S04-2). 검출 위치는 고른 촬영본의 것을 쓴다.
+export function ImageViewer({ item: inspection, device, pastRecord = false }: { item: Inspection; device: Device | undefined; pastRecord?: boolean }) {
+  const [chosen, setChosen] = useState<CameraView | null>(null);
+  const captures = inspection.captures && inspection.captures.length > 1 ? inspection.captures : null;
+  // 고르기 전에는 서버가 고른 대표 촬영본과 같은 것을 보여 준다(열 수 있는 첫 촬영본).
+  const capture = captures && (captures.find(({ view }) => view === chosen) ?? captures.find(({ image }) => image.url) ?? captures[0]);
+  const item = capture ? { ...inspection, image: capture.image, detections: capture.detections } : inspection;
+  const camera = capture ? cameraViewLabels[capture.view] : undefined;
   const [view, setView] = useState<View>(initialView);
   const [showDetections, setShowDetections] = useState(true);
   const drag = useRef<{ id: number; startX: number; startY: number; x: number; y: number } | null>(null);
@@ -52,12 +60,23 @@ export function ImageViewer({ item, device, pastRecord = false }: { item: Inspec
 
   return (
     <div className="image-viewer">
+      {captures && capture && (
+        <Radio.Group
+          name="camera-view"
+          className="camera-views"
+          optionType="button"
+          aria-label="촬영한 카메라"
+          value={capture.view}
+          onChange={event => { setChosen(event.target.value as CameraView); reset(); }}
+          options={captures.map(({ view, detectedCount }) => ({ value: view, label: `${cameraViewLabels[view]} · 검출 ${detectedCount ?? '—'}` }))}
+        />
+      )}
       {visible ? (
         <div
           className={`viewer-viewport ${view.zoom > 1 ? 'zoomed' : ''}`}
           tabIndex={0}
           role="group"
-          aria-label={`약포지 이미지 · 확대 ${view.zoom}배. +와 - 키로 확대·축소, 방향키로 이동, 0 키로 초기화`}
+          aria-label={`약포지 이미지${camera ? ` · ${camera}` : ''} · 확대 ${view.zoom}배. +와 - 키로 확대·축소, 방향키로 이동, 0 키로 초기화`}
           onKeyDown={handleKeyDown}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -65,7 +84,7 @@ export function ImageViewer({ item, device, pastRecord = false }: { item: Inspec
           onPointerCancel={endDrag}
         >
           <div className="viewer-canvas" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
-            <MaskedImage item={item} device={device} pastRecord={pastRecord} />
+            <MaskedImage item={item} device={device} pastRecord={pastRecord} camera={camera} />
             {showDetections && item.detections.map((box, index) => (
               <span
                 key={index}

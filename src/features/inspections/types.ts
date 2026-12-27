@@ -62,6 +62,17 @@ export interface Judgment {
   judgedAt: string;
 }
 
+/** 약포지를 찍은 카메라. 한 약포지를 위아래에서 찍는다. */
+export type CameraView = 'top' | 'bottom';
+
+/** 카메라 한 대의 촬영본. 검출 위치는 이 촬영본에만 맞는다. */
+export interface Capture {
+  view: CameraView;
+  image: Inspection['image'];
+  detectedCount: number | null;
+  detections: Detection[];
+}
+
 export interface Inspection {
   id: InspectionId;
   deviceId: string;
@@ -77,7 +88,12 @@ export interface Inspection {
   aiResult: AiResult | null;
   status: InspectionStatus;
   detections: Detection[];
+  /** 대표 촬영본. 서버는 위쪽을 먼저 고른다. */
   image: { url: string | null; maskingStatus: MaskingStatus };
+  /** 카메라별 촬영본. 가상 데이터에는 없다. */
+  captures?: Capture[];
+  /** 위·아래 카메라의 검출 수량이 서로 달라 판독 불가가 된 건 */
+  countMismatch?: boolean;
   judgment: Judgment | null;
   /** 이전 판정 기록(오래된 것부터). 재판정하면 바뀌기 전 판정이 여기에 쌓이고 지우지 않는다(V1-410 수정 기록 보존). */
   judgmentHistory: Judgment[];

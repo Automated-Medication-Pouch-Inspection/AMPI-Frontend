@@ -72,7 +72,13 @@ function addMissing(items: Inspection[], more: Inspection[]) {
  * 다시 받은 것이면(순번이 어긋남·새 장비 등) 이전 화면과 비교해 그사이 새로 미확인이 된 건만 돌려준다.
  */
 export function applySnapshot(snapshot: FeedSnapshot, limit: number): NewUnconfirmed[] {
-  const inspections = addMissing(snapshot.inspections, snapshot.unconfirmed.items);
+  // 판정을 저장하는 사이에 만들어진 스냅샷이면 저장 전 내용이 온다. 되돌리면 방금 판정한 건이 새 이상으로 울리므로 더 새로운 판정을 남긴다.
+  // 순번이 뒤로 갔으면(서버 데이터 복원) 서버 값을 그대로 쓴다.
+  const held = new Map(snapshot.lastSeq < cursor ? [] : state.inspections.map(item => [item.id, item]));
+  const inspections = addMissing(snapshot.inspections, snapshot.unconfirmed.items).map(item => {
+    const old = held.get(item.id);
+    return old && old.version > item.version ? old : item;
+  });
   const added = state.counts ? newSince(inspections) : [];
   cursor = snapshot.lastSeq;
   nextUnconfirmedId = snapshot.unconfirmed.nextAfterId;
@@ -185,6 +191,20 @@ function applyDeviceEvent({ devices, outages }: Pick<LiveData, 'devices' | 'outa
 export function applyCounts(counts: FeedCounts) {
   countedDay = counts.day;
   set({ counts });
+}
+
+/**
+ * 이 화면에서 저장한 판정을 이벤트보다 먼저 반영한다. 돌아간 화면의 건수·목록·알림이 바로 맞는다.
+ * 뒤이어 오는 이벤트(inspection.judged)와 집계가 같은 값으로 다시 맞춘다.
+ */
+export function applySavedInspection(saved: Inspection, unconfirmed: number) {
+  const before = state.inspections.find(item => item.id === saved.id);
+  if (before && before.version > saved.version) return;
+  const unreadable = before && isUnconfirmed(before) && before.status === 'unreadable' ? 1 : 0;
+  set({
+    inspections: state.inspections.map(item => item === before ? saved : item),
+    counts: state.counts && { ...state.counts, total: { ...state.counts.total, unconfirmed, unconfirmedUnreadable: Math.max(0, state.counts.total.unconfirmedUnreadable - unreadable) } },
+  });
 }
 
 /** 이전 미확인 한 페이지를 더한다. 새로 보이게 된 건수를 돌려준다. */

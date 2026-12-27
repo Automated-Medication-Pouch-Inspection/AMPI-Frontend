@@ -181,9 +181,7 @@ test('서버가 답하지 않으면 기다리기를 끝내고 다시 시도하�
   await expect(page.getByText('로그인 상태를 확인하지 못했습니다')).toBeVisible();
 });
 
-const pendingScreens: [string, string, 'not-connected' | 'judgment' | 'preparing'][] = [
-  ['/inspections/pouch-1', '약포지 판정', 'judgment'],
-  ['/history', '검수 이력', 'not-connected'],
+const pendingScreens: [string, string, 'not-connected' | 'preparing'][] = [
   ['/devices', '장비 상태', 'not-connected'],
   ['/devices/device-1', '장비 상태', 'not-connected'],
   ['/stats', '통계', 'preparing'],

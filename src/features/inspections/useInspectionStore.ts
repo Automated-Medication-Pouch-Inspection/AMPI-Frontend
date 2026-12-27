@@ -6,8 +6,8 @@ import { isUnconfirmed } from './inspectionRules';
 import type { Device, Inspection, InspectionCounts } from './types';
 
 // 검수 데이터 구독. 저장이 끝나면 저장소가 알려 미확인 목록·집계·상단 배지가 같은 값으로 다시 그려진다.
-// - useLiveData: 실시간 검수·상단바·알림. 두 모드에서 같은 모양의 값을 준다.
-// - useInspectionStore: 아직 서버에 연결하지 않은 화면(판정·이력·장비)이 쓰는 가상 저장소.
+// - useLiveData: 실시간 검수·상단바·알림·판정·이력. 두 모드에서 같은 모양의 값을 준다.
+// - useInspectionStore: 가상 저장소. 아직 서버에 연결하지 않은 장비 화면과, 가상 데이터 모드의 판정 화면이 쓴다.
 
 export function useInspectionStore() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
