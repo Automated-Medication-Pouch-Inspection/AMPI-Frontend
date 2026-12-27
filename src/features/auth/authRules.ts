@@ -45,9 +45,20 @@ export function loginErrorMessage(kind: ApiErrorKind) {
     case 'unauthorized': return '이메일 또는 비밀번호가 올바르지 않습니다. 다시 입력하세요.';
     // 모든 소속이 비활성화된 계정(4-3단계 임시값, 회의 안건 30). 비밀번호가 맞을 때만 서버가 403을 준다.
     case 'forbidden': return '비활성화된 계정입니다. 약국의 관리약사에게 문의하세요.';
+    case 'untrusted-origin': return '허용되지 않은 웹 주소에서 접속해 로그인할 수 없습니다. 계정 문제가 아닙니다. 서비스 담당자에게 지금 접속한 주소를 알려 주세요.';
+    case 'validation': return '서버가 이메일이나 비밀번호의 형식을 받아들이지 않았습니다. 입력한 내용을 확인하세요.';
     case 'rate-limited': return '로그인 시도가 너무 많습니다. 잠시 후 다시 시도하거나 비밀번호를 재설정하세요.';
     case 'network': return '네트워크 연결이 끊겨 로그인하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.';
     default: return '서버 오류로 로그인하지 못했습니다. 잠시 후 다시 시도하세요.';
+  }
+}
+
+export function pharmacyErrorMessage(kind: ApiErrorKind) {
+  switch (kind) {
+    case 'forbidden': return '이 약국에 접근할 권한이 없습니다. 소속이 바뀌었을 수 있으니 관리약사에게 확인하세요.';
+    case 'untrusted-origin': return '허용되지 않은 웹 주소에서 접속해 약국을 선택할 수 없습니다. 서비스 담당자에게 지금 접속한 주소를 알려 주세요.';
+    case 'network': return '네트워크 연결이 끊겨 약국을 선택하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.';
+    default: return '서버 오류로 약국을 선택하지 못했습니다. 잠시 후 다시 시도하세요.';
   }
 }
 

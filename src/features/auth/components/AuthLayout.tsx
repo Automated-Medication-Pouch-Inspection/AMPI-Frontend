@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom';
+import { serverMode } from '../../../lib/api/mode';
 import { DevAuthPanel } from '../../../mocks/DevAuthPanel';
 
 // 로그인 전 화면(S-01·S-01R·S-02) 공통 틀. 상단바·장비 요약·알림은 로그인한 뒤에만 보인다.
@@ -15,7 +16,7 @@ export function AuthLayout() {
         <div className="auth-card">
           <Outlet />
         </div>
-        {import.meta.env.DEV && <DevAuthPanel />}
+        {import.meta.env.DEV && !serverMode && <DevAuthPanel />}
       </main>
     </div>
   );

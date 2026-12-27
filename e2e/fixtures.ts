@@ -14,7 +14,7 @@ export const SEEDED_SESSION: SeededSession = { userId: 'u-kim', pharmacyId: 'ph-
 /** 운영자 세션(S-13). test.use({ session: OPERATOR_SESSION })로 쓴다. */
 export const OPERATOR_SESSION: SeededSession = { userId: 'u-oper', pharmacyId: null };
 
-export const test = base.extend<{ consoleErrors: string[]; signedIn: boolean; session: SeededSession; seedSession: void }>({
+export const test = base.extend<{ allowedConsole: string[]; consoleErrors: string[]; signedIn: boolean; session: SeededSession; seedSession: void }>({
   signedIn: [true, { option: true }],
   session: [SEEDED_SESSION, { option: true }],
   seedSession: [async ({ page, signedIn, session }, use) => {
@@ -31,10 +31,12 @@ export const test = base.extend<{ consoleErrors: string[]; signedIn: boolean; se
     }
     await use();
   }, { auto: true }],
-  consoleErrors: [async ({ page }, use) => {
+  /** 이 테스트에서 일부러 일으키는 콘솔 오류(일부 글자). 예: 서버 오류 응답을 시험할 때 브라우저가 남기는 기록. */
+  allowedConsole: [[], { option: true }],
+  consoleErrors: [async ({ page, allowedConsole }, use) => {
     const errors: string[] = [];
     page.on('console', message => {
-      if (message.type() === 'error' && !ignoredConsole.some(text => message.text().includes(text))) errors.push(message.text());
+      if (message.type() === 'error' && ![...ignoredConsole, ...allowedConsole].some(text => message.text().includes(text))) errors.push(message.text());
     });
     page.on('pageerror', error => errors.push(String(error)));
     await use(errors);

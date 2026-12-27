@@ -30,7 +30,7 @@ npx playwright install chromium
 
 | 파일 | 내용 |
 |---|---|
-| `playwright.config.ts` | 개발 서버 실행, PC 1440 폭 프로젝트 |
+| `playwright.config.ts` | 개발 서버 실행(가상 데이터 5173, 서버 모드 5183), PC 1440 폭 프로젝트 |
 | `e2e/fixtures.ts` | 공용 도우미(로딩 대기, antd Select 고르기, 개발용 시연 설정), 모든 테스트의 콘솔 오류 검사, 로그인 세션 미리 넣기(`signedIn`) |
 | `e2e/history.spec.ts` | S-05 검수 이력 시나리오 |
 | `e2e/judgment-archive.spec.ts` | 이력에서 연 지난 기록 상세 |
@@ -48,9 +48,10 @@ npx playwright install chromium
 | `e2e/time-format.spec.ts` | 시각 표기: 같은 약포지의 시각이 화면마다 같은지, 오전·오후 표기가 섞이지 않는지 |
 | `e2e/screen-start.spec.ts` | 화면 이동 공통: 새 화면은 맨 위·제목 포커스에서 시작, 저장 안내 보임, 뒤로 가기·새로고침은 보던 위치 복원, 이력 쪽 넘김은 위치 유지 |
 | `e2e/word-wrap.spec.ts` | 낱말 단위 줄바꿈: 모든 화면과 주요 창에서 한글 낱말 가운데가 끊기지 않는지, 긴 글자가 칸을 넘치지 않는지 |
+| `e2e/server-mode.spec.ts` | 서버 모드(D-020): 로그인·새로고침 복원·약국 선택·로그아웃과 실패 안내, 연결 전 화면의 안내, 1440·768·390 폭의 가로 넘침과 접근성. 백엔드 응답을 흉내 내므로 실제 서버 확인을 대신하지 않음 |
 | `e2e/a11y.spec.ts` | 화면 상태별 axe 검사(WCAG 2.2 AA + best-practice) |
 
-모든 테스트는 가상 데이터 기준입니다. 4-2단계부터 업무 화면은 로그인이 필요하므로, `fixtures.ts`가 테스트마다 김약사·메디약국 세션을 가상 인증 서버에 한 번 넣어 둡니다. 로그인 화면을 시험할 때는 `test.use({ signedIn: false })`를 씁니다. 새로고침하면 개발용 시연 설정이 초기화되므로, 설정을 켠 뒤에는 앱 안에서 이동합니다(`softNavigate`).
+`server-mode.spec.ts`를 뺀 모든 테스트는 가상 데이터 기준입니다. 4-2단계부터 업무 화면은 로그인이 필요하므로, `fixtures.ts`가 테스트마다 김약사·메디약국 세션을 가상 인증 서버에 한 번 넣어 둡니다. 로그인 화면을 시험할 때는 `test.use({ signedIn: false })`를 씁니다. 새로고침하면 개발용 시연 설정이 초기화되므로, 설정을 켠 뒤에는 앱 안에서 이동합니다(`softNavigate`).
 
 ### 접근성 검사의 알려진 항목
 

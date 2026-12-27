@@ -1,8 +1,12 @@
-// 실제 서버를 연결할 때 사용합니다. 1단계 시연 데이터는 네트워크를 사용하지 않습니다.
-const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+// 서버 모드(lib/api/mode.ts)에서 쓰는 공통 요청. 가상 데이터 모드는 네트워크를 쓰지 않고 오류 형식만 함께 쓴다.
+// 주소는 항상 자기 주소의 상대 경로다. 백엔드로 넘기는 일은 개발 서버 프록시(vite.config.ts)와 배포 환경이 한다.
+const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 
-/** 화면이 원인별 문구를 고를 수 있도록 오류를 구분한다(계획 §4-3 저장 실패). */
-export type ApiErrorKind = 'network' | 'unauthorized' | 'forbidden' | 'not-found' | 'conflict' | 'validation' | 'rate-limited' | 'server';
+/**
+ * 화면이 원인별 문구를 고를 수 있도록 오류를 구분한다(계획 §4-3 저장 실패).
+ * untrusted-origin: 서버가 허용하지 않은 웹 주소에서 요청했다. 같은 403이지만 계정이나 권한 문제가 아니다.
+ */
+export type ApiErrorKind = 'network' | 'unauthorized' | 'forbidden' | 'untrusted-origin' | 'not-found' | 'conflict' | 'validation' | 'rate-limited' | 'server';
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -21,8 +25,15 @@ export class ApiError extends Error {
   }
 }
 
-function kindFromStatus(status: number): ApiErrorKind {
+/** 서버의 오류 이름. FastAPI는 오류 본문을 { "detail": "..." }로 준다. 422의 detail은 목록이라 이름이 없다. */
+function errorCode(body: unknown) {
+  const detail = (body as { detail?: unknown } | null | undefined)?.detail;
+  return typeof detail === 'string' ? detail : null;
+}
+
+function kindFrom(status: number, code: string | null): ApiErrorKind {
   if (status === 401) return 'unauthorized';
+  if (status === 403 && code === 'untrusted_origin') return 'untrusted-origin';
   if (status === 403) return 'forbidden';
   if (status === 404) return 'not-found';
   if (status === 409) return 'conflict';
@@ -47,16 +58,24 @@ export function checkAuthError(error: unknown): never {
   throw error;
 }
 
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+/** 응답 본문의 형식은 여기서 확인하지 않는다. unknown으로 받아 기능별 api.ts가 확인한다. */
+export async function request(path: string, options: RequestInit = {}): Promise<unknown> {
+  const headers = new Headers(options.headers);
+  headers.set('Accept', 'application/json');
+  if (options.body !== undefined && options.body !== null) headers.set('Content-Type', 'application/json');
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/${path.replace(/^\//, '')}`, { ...options, headers: { Accept: 'application/json', ...options.headers } });
+    response = await fetch(`${baseUrl}/${path.replace(/^\//, '')}`, { ...options, headers });
   } catch {
     throw new ApiError('network', null);
   }
+  const requestId = response.headers.get('x-request-id') ?? undefined;
   if (!response.ok) {
-    const detail: unknown = await response.json().catch(() => undefined);
-    checkAuthError(new ApiError(kindFromStatus(response.status), response.status, response.headers.get('x-request-id') ?? undefined, detail));
+    const body: unknown = await response.json().catch(() => undefined);
+    checkAuthError(new ApiError(kindFrom(response.status, errorCode(body)), response.status, requestId, body));
   }
-  return response.json() as Promise<T>;
+  // 204(로그아웃)는 본문이 없다.
+  if (response.status === 204) return undefined;
+  // 주소 연결이 빠지면 API 대신 화면 HTML이 200으로 온다. 성공으로 다루지 않는다.
+  return response.json().catch(() => { throw new ApiError('server', response.status, requestId); });
 }
