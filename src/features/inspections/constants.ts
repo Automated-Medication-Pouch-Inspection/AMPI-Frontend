@@ -1,10 +1,16 @@
-import type { AiResult, ComponentStatus, Decision, DeviceComponent, ErrorType, HistoryPeriod, SessionStatus } from './types';
+import type { AiResult, ComponentStatus, Decision, DeviceComponent, ErrorType, HistoryPeriod, InspectionStatus, SessionStatus } from './types';
 
 // 화면 문구 기준(D-006). AI 결과를 최종 판정처럼 표현하지 않는다.
 export const aiResultLabels: Record<AiResult, string> = {
   match: '개수 일치',
   suspected: '이상 가능성',
   unreadable: '판독 불가',
+};
+
+/** AI가 비교하지 못한 약포지의 표시(임시값, 안건 S03-3). */
+export const noResultLabels: Record<Extract<InspectionStatus, 'learning' | 'pattern_unconfirmed'>, string> = {
+  learning: '기준을 배우는 중',
+  pattern_unconfirmed: '기준 미확정',
 };
 
 export const decisionLabels: Record<Decision, string> = {

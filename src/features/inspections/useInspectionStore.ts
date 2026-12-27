@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getSnapshot, subscribe } from '../../mocks/mockStore';
+import { isUnconfirmed } from './inspectionRules';
 import type { Device, Inspection } from './types';
 
 // 목 저장소 구독. 저장이 끝나면 저장소가 알려 미확인 목록·집계·상단 배지가 같은 값으로 다시 그려진다.
@@ -10,10 +11,6 @@ export function useInspectionStore() {
 
 export function useInspections() { return useInspectionStore().inspections; }
 export function useDevices() { return useInspectionStore().devices; }
-
-export function isUnconfirmed(item: Inspection) {
-  return item.aiResult !== 'match' && !item.judgment;
-}
 
 export function selectUnconfirmed(items: Inspection[]) {
   return items.filter(isUnconfirmed).sort((a, b) => b.capturedAt.localeCompare(a.capturedAt));

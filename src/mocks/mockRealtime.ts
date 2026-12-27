@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { needsReview } from '../features/inspections/inspectionRules';
 import type { RealtimeEvent, RealtimeEventBody, RealtimeHandlers } from '../features/inspections/realtimeEvents';
-import type { AiResult, ComponentStatus, DeviceComponent, DeviceComponents, MaskingStatus, SessionStatus } from '../features/inspections/types';
+import type { AiResult, ComponentStatus, DeviceComponent, DeviceComponents, Inspection, MaskingStatus, SessionStatus } from '../features/inspections/types';
 import { buildCapture, demoDevices, demoInspections, demoNow, toKstIso } from './inspections';
 import { connectionOf, findServerInspection, otherPharmacistJudgment, withJudgment } from './mockStore';
 
@@ -19,6 +20,8 @@ interface ServerDevice {
   /** 검수가 중단된 시각(구성 요소 끊김). 연결돼 있으면 null. */
   offlineSince: string | null;
   nextSeq: number;
+  /** 기준 수량을 배우는 동안 촬영한 약포지와, 가상 서버만 아는 실제 기준. 배우는 중이 아니면 null. */
+  learning: { inspection: Inspection; expected: number }[] | null;
 }
 
 export interface MockServerState {
@@ -39,6 +42,7 @@ function initialDevices(): Record<DeviceId, ServerDevice> {
       masking: device.maskingStatus,
       offlineSince: device.offlineSince,
       nextSeq: Math.max(...seqs) + 1,
+      learning: null,
     };
   }
   return result;
@@ -151,20 +155,68 @@ export function captureOnDevice(deviceId: DeviceId, ai: AiResult): string | null
   const device = server.devices[deviceId];
   if (Object.values(device.components).some(status => status !== 'ok' && status !== 'warning')) return null;
   if (device.session.status === 'paused') return null;
-  if (device.session.status === 'waiting-capture') setSessionStatus(deviceId, 'inspecting');
+  if (device.session.status === 'waiting-capture') setSessionStatus(deviceId, device.learning ? 'pattern-missing' : 'inspecting');
   const pattern = patterns[deviceId];
   const expected = pattern[device.nextSeq % pattern.length];
   const detected = ai === 'match' ? expected : ai === 'unreadable' ? null : expected - 1;
   captureId += 1;
   const id = `LIVE-${String(captureId).padStart(4, '0')}`;
+  // 기준을 배우는 중이면 검출 수량만 보내고 비교 결과는 비운다. 판독 불가는 배우는 중에도 바로 알린다(백엔드와 같은 규칙).
   const inspection = buildCapture({
-    id, deviceId, seq: device.nextSeq, capturedAt: toKstIso(demoNow()), expected, detected, ai,
+    id, deviceId, seq: device.nextSeq, capturedAt: toKstIso(demoNow()), detected,
+    expected: device.learning ? null : expected,
+    ai: device.learning && ai !== 'unreadable' ? null : ai,
     // 장비 마스킹이 정상이 아니면 이미지 마스킹도 실패로 보고 URL을 보내지 않는다(계획 §3-3-5).
     masking: device.masking === 'ok' ? 'ok' : 'failed',
   });
-  patchDevice(deviceId, { nextSeq: device.nextSeq + 1 });
+  patchDevice(deviceId, { nextSeq: device.nextSeq + 1, learning: device.learning && [...device.learning, { inspection, expected }] });
   publish({ type: 'inspection.created', inspection });
   return id;
+}
+
+// 기준 수량 배우기(백엔드 규칙 재현). 새 검수의 첫 약포지 몇 장은 기준을 배우는 데 쓰고, 기준이 정해지면 앞의 약포지를 다시 판정한다.
+
+/** 새 검수를 시작하고 기준을 배운다. 이후 촬영은 기준이 정해질 때까지 비교 결과 없이 들어온다. */
+export function startLearning(deviceId: DeviceId) {
+  if (server.devices[deviceId].learning) return;
+  patchDevice(deviceId, { learning: [] });
+  setSessionStatus(deviceId, 'waiting-capture');
+}
+
+/** 배우기를 끝내며 배우는 동안의 약포지를 한꺼번에 다시 알린다. version은 약사 판정 횟수라서 바꾸지 않는다. */
+function finishLearning(deviceId: DeviceId, reclassify: (inspection: Inspection, expected: number) => Inspection, session: SessionStatus) {
+  const learned = server.devices[deviceId].learning;
+  if (!learned) return;
+  patchDevice(deviceId, { learning: null });
+  for (const { inspection, expected } of learned) {
+    // 배우는 중에 판독 불가를 약사가 판정했을 수 있으므로 저장된 최신 값에서 바꾼다. 화면에 아직 전달되지 않았으면 촬영한 값을 쓴다.
+    const current = findServerInspection(inspection.id) ?? inspection;
+    publish({ type: 'inspection.updated', inspection: reclassify(current, expected) });
+  }
+  setSessionStatus(deviceId, session);
+}
+
+/** 기준이 정해짐. 앞의 약포지를 기준과 비교해 다시 보낸다. 개수가 다르면 이때 이상으로 바뀐다. */
+export function confirmLearning(deviceId: DeviceId) {
+  finishLearning(deviceId, (item, expected) => {
+    if (item.status !== 'learning') return { ...item, expectedCount: expected };
+    const matched = item.detectedCount === expected;
+    return { ...item, expectedCount: expected, status: matched ? 'match' : 'anomaly', aiResult: matched ? 'match' : 'suspected' };
+  }, 'inspecting');
+}
+
+/** 기준을 정하지 못한 채 검수가 끝남. 배우던 약포지는 "기준 미확정"으로 바뀌어 약사 확인이 필요해진다. */
+export function endWithoutPattern(deviceId: DeviceId) {
+  const updated = (item: Inspection): Inspection => item.status === 'learning' ? { ...item, status: 'pattern_unconfirmed' } : item;
+  finishLearning(deviceId, updated, 'waiting-capture');
+}
+
+/** 마지막 결과 변경을 다시 보낸다. 재연결로 같은 번호가 겹친 경우와, 같은 내용이 새 번호로 온 경우를 모두 재현한다. */
+export function resendLastUpdate() {
+  const last = log.filter(event => event.type === 'inspection.updated').at(-1);
+  if (!last) return;
+  connection?.handlers.onEvent(last);
+  publish({ type: 'inspection.updated', inspection: last.inspection });
 }
 
 /**
@@ -174,7 +226,7 @@ export function captureOnDevice(deviceId: DeviceId, ai: AiResult): string | null
  */
 export function judgeAsOtherPharmacist(id: string): boolean {
   const current = findServerInspection(id);
-  if (!current || current.aiResult === 'match') return false;
+  if (!current || !needsReview(current)) return false;
   publish({ type: 'inspection.judged', inspection: withJudgment(current, otherPharmacistJudgment(current)) });
   return true;
 }

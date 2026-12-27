@@ -10,7 +10,7 @@ import { DEMO_EXPIRES_ON, getSettingsDevOptions, setSettingsDevOptions, subscrib
 import { getStatsDevOptions, setStatsDevOptions, subscribeMockStats } from './mockStats';
 import { expireMockSession, getMockAuthSnapshot, setAuthDevOptions, subscribeMockAuth } from './mockAuth';
 import { getIdleConfig, setIdleConfig, subscribeIdleConfig } from '../features/auth/idleConfig';
-import { captureOnDevice, judgeAsOtherPharmacist, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, useMockServer } from './mockRealtime';
+import { captureOnDevice, confirmLearning, endWithoutPattern, judgeAsOtherPharmacist, resendLastUpdate, setAutoCapture, setComponentStatus, setDeviceMasking, setEventDelay, setSessionStatus, startLearning, useMockServer } from './mockRealtime';
 import { useInspectionStore } from '../features/inspections/useInspectionStore';
 import { useAlerts } from '../features/alerts/alertStore';
 import { componentLabels, componentStatusLabels, sessionStatusLabels } from '../features/inspections/constants';
@@ -149,13 +149,20 @@ export function DevMockPanel() {
                 <Button size="small" onClick={() => captureOnDevice(id, 'suspected')}>{name} 촬영: 이상 가능성</Button>
                 <Button size="small" onClick={() => captureOnDevice(id, 'unreadable')}>{name} 촬영: 판독 불가</Button>
               </div>
+              <div className="dev-row wrap">
+                <Button size="small" disabled={device.learning !== null} onClick={() => startLearning(id)}>{name} 새 검수: 기준 배우기 시작</Button>
+                <Button size="small" disabled={device.learning === null} onClick={() => confirmLearning(id)}>{name} 기준 정해짐</Button>
+                <Button size="small" disabled={device.learning === null} onClick={() => endWithoutPattern(id)}>{name} 기준 없이 검수 끝남</Button>
+              </div>
             </fieldset>
           );
         })}
         <div className="dev-row wrap">
           <Button size="small" onClick={() => { captureOnDevice('device-1', 'suspected'); captureOnDevice('device-2', 'suspected'); captureOnDevice('device-1', 'unreadable'); }}>이상 3건 연속 촬영</Button>
           <Checkbox checked={server.autoCapture} onChange={event => setAutoCapture(event.target.checked)}>자동 촬영(4초마다)</Checkbox>
+          <Button size="small" onClick={resendLastUpdate}>마지막 결과 변경 다시 보내기(중복)</Button>
         </div>
+        <p className="muted small">기준을 배우는 동안 “개수 일치”·“이상 가능성”으로 촬영하면 비교 결과 없이 들어오고, “기준 정해짐”을 누르면 그때 판정됩니다.</p>
         <p className="muted small">끊긴 장비·일시정지 장비는 촬영하지 않습니다. 브라우저가 오프라인이면 이벤트가 쌓였다가 다시 연결될 때 순서대로 들어옵니다.</p>
       </div>
     </details>

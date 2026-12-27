@@ -115,6 +115,24 @@ test.describe('접근성(axe)', () => {
     await expectNoNewViolations(page);
   });
 
+  // 서버 연결 2단계: 기준을 배우는 중·기준 미확정
+  test('기준을 배우는 중·기준 미확정(실시간 검수, 판정 화면)', async ({ page }) => {
+    await page.goto('/live');
+    await openDevPanel(page);
+    await page.getByRole('button', { name: '1호기 새 검수: 기준 배우기 시작' }).click();
+    await page.getByRole('button', { name: '1호기 촬영: 개수 일치' }).click();
+    const tile = page.locator('.timeline li').filter({ hasText: '#0145' });
+    await expect(tile).toContainText('기준을 배우는 중');
+    await expectNoNewViolations(page);
+    await tile.getByRole('link').click();
+    await expect(page.getByRole('note')).toBeVisible();
+    await expectNoNewViolations(page);
+    await openDevPanel(page);
+    await page.getByRole('button', { name: '1호기 기준 없이 검수 끝남' }).click();
+    await expect(page.getByTestId('alert-popup')).toContainText('기준 미확정');
+    await expectNoNewViolations(page);
+  });
+
   // 4-1단계: 재판정·동시 판정 충돌
   test('재판정 확인 창(다른 약사 판정)', async ({ page }) => {
     await page.goto('/inspections/DEMO-008');

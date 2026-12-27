@@ -1,4 +1,5 @@
 import type { ApiErrorKind } from '../../lib/api/client';
+import { isUnconfirmed, needsReview } from '../inspections/inspectionRules';
 import type { Decision, ErrorType, Inspection, Judgment, JudgmentInput } from '../inspections/types';
 
 // S-04 판정 폼의 활성·검증 규칙(순수 함수). 계획 §4-3, D-002.
@@ -20,9 +21,9 @@ export function isErrorDetailEnabled(values: FormValues) {
   return values.decision === 'error';
 }
 
-/** 판정 대상: AI가 이상 가능성·판독 불가로 본 건 중 아직 판정이 없는 건. 개수 일치 건은 판정하지 않는다(D-005 미구현). */
+/** 판정 대상: 미확인인 건. 개수 일치 건(D-005 미구현)과 기준을 배우는 중인 건은 판정하지 않는다. */
 export function canJudge(item: Inspection) {
-  return item.aiResult !== 'match' && !item.judgment;
+  return isUnconfirmed(item);
 }
 
 /**
@@ -30,7 +31,7 @@ export function canJudge(item: Inspection) {
  * 누가 바꿀 수 있는지는 서버가 정한다(403). 화면은 버튼을 숨기지 않는다.
  */
 export function canRejudge(item: Inspection) {
-  return item.aiResult !== 'match' && Boolean(item.judgment);
+  return needsReview(item) && Boolean(item.judgment);
 }
 
 /** 재판정 폼의 시작값: 저장된 판정. */

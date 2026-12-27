@@ -16,9 +16,15 @@ function saveSwitch(key: string, on: boolean) {
   try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* 저장하지 못해도 이번 화면에서는 적용한다 */ }
 }
 
+export interface PendingAlert {
+  id: InspectionId;
+  /** 촬영 직후가 아니라 뒤늦게 확인이 필요해진 약포지. 방금 촬영한 것으로 오해하지 않게 문구를 다르게 한다. */
+  late: boolean;
+}
+
 export interface AlertState {
-  /** 아직 닫지 않은 알림의 검수 ID(도착 순서) */
-  pending: InspectionId[];
+  /** 아직 닫지 않은 알림(도착 순서) */
+  pending: PendingAlert[];
   soundOn: boolean;
   /** 팝업 알림. 꺼도 미확인 목록·상단 미확인 건수는 그대로다. */
   popupOn: boolean;
@@ -44,15 +50,15 @@ window.addEventListener('storage', event => {
 export function useAlerts() { return useSyncExternalStore(subscribe, getState, getState); }
 
 /**
- * 새 이상 약포지 알림. 재연결 후 여러 건이 한꺼번에 와도 소리는 한 번만 낸다.
+ * 새로 미확인이 된 약포지 알림. 재연결 후 여러 건이 한꺼번에 와도 소리는 한 번만 낸다.
  * 팝업을 껐으면 쌓아 두지 않는다(다시 켰을 때 지난 알림이 한꺼번에 뜨지 않게). 소리는 따로 낸다.
  */
-export function pushAlert(id: InspectionId) {
-  if (state.pending.includes(id)) return;
+export function pushAlert(id: InspectionId, { late }: { late: boolean }) {
+  if (state.pending.some(alert => alert.id === id)) return;
   const now = Date.now();
   const sound = state.soundOn && now - lastSoundAt > 1000;
   if (sound) { lastSoundAt = now; playAlertSound(); }
-  state = { ...state, pending: state.popupOn ? [...state.pending, id] : state.pending, soundPlays: state.soundPlays + (sound ? 1 : 0) };
+  state = { ...state, pending: state.popupOn ? [...state.pending, { id, late }] : state.pending, soundPlays: state.soundPlays + (sound ? 1 : 0) };
   emit();
 }
 

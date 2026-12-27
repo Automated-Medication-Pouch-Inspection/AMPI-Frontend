@@ -348,7 +348,11 @@ function JudgmentScreen({ id }: { id: string }) {
               </p>
             </div>
           ) : (
-            <p className="notice-inline" role="note">AI가 개수 일치로 본 약포지입니다. 약사 판정 대상이 아닙니다.</p>
+            <p className="notice-inline" role="note">
+              {item.status === 'learning'
+                ? '이 약의 기준 수량을 배우는 중입니다. 기준이 정해지면 다시 비교합니다. 이상이면 알리고, 그때 판정할 수 있습니다.'
+                : 'AI가 개수 일치로 본 약포지입니다. 약사 판정 대상이 아닙니다.'}
+            </p>
           )}
           <JudgmentHistory item={item} />
           <p className="muted small">시연 데이터로만 저장되며 새로고침하면 초기화됩니다.</p>
