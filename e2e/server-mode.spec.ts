@@ -153,8 +153,9 @@ test('서버에 로그아웃이 닿지 않으면 알리고 다시 시도한다',
   await page.getByRole('menuitem', { name: '로그아웃' }).click();
   await expect(page.getByTestId('logout-failed')).toContainText('서버에서 로그아웃하지 못했습니다');
   server.override = {};
-  await page.getByRole('button', { name: '로그아웃 다시 시도' }).click();
+  await page.getByRole('button', { name: '로그아웃 다시 시도' }).press('Enter');
   await expect(page.getByTestId('logout-failed')).toHaveCount(0);
+  await expect(page.getByLabel('이메일')).toBeFocused();
   await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
   expect(server.signedIn).toBe(false);
 });
@@ -178,6 +179,61 @@ test('로그아웃이 끝나기 전에 다시 로그인하면 로그아웃을 �
   await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
   expect(logins()).toBe(2);
   expect(server.signedIn).toBe(true);
+});
+
+/** 로그아웃이 서버에 닿지 않아 경고가 뜬 로그인 화면까지 간다. */
+async function failLogout(page: Page) {
+  const server = await fakeServer(page);
+  await signIn(page);
+  await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
+  server.override['POST /api/v1/auth/logout'] = route => route.abort();
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '로그아웃' }).click();
+  await expect(page.getByTestId('logout-failed')).toBeVisible();
+  server.override = {};
+  return server;
+}
+
+test('로그아웃하지 못한 뒤 네트워크가 다시 연결되면 스스로 로그아웃한다', async ({ page, context }) => {
+  const server = await failLogout(page);
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(page.getByTestId('logout-failed')).toHaveCount(0);
+  expect(server.signedIn).toBe(false);
+});
+
+test('다시 로그인하는 중에는 로그아웃을 다시 시도하지 않는다', async ({ page }) => {
+  const server = await failLogout(page);
+  let finishLogin = () => {};
+  const held = new Promise<void>(resolve => { finishLogin = resolve; });
+  await page.route('**/api/v1/auth/session', async route => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  await page.getByLabel('이메일').fill('tester@example.com');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await expect(page.getByRole('button', { name: '로그인 중…' })).toBeVisible();
+  const logouts = () => server.calls.filter(call => call.path === '/api/v1/auth/logout').length;
+  const before = logouts();
+  await page.getByRole('button', { name: '로그아웃 다시 시도' }).click({ force: true });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  finishLogin();
+  await expect(page.getByTestId('topbar-pharmacy')).toBeVisible();
+  expect(logouts()).toBe(before);
+  expect(server.signedIn).toBe(true);
+});
+
+test('서버가 답하지 않으면 기다리기를 끝내고 다시 시도하게 한다', async ({ page }) => {
+  // 30초를 기다리지 않도록 제한 시간만 줄인다. 요청에 제한 시간이 없으면 이 검사는 실패한다.
+  await page.addInitScript(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = () => timeout(300);
+  });
+  const server = await fakeServer(page);
+  server.override['GET /api/v1/auth/session'] = () => new Promise(() => {});
+  await page.goto('/live');
+  await expect(page.getByText('로그인 상태를 확인하지 못했습니다')).toBeVisible();
 });
 
 const pendingScreens: [string, string, 'not-connected' | 'preparing'][] = [

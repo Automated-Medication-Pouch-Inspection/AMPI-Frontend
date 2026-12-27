@@ -8,6 +8,9 @@ const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, 
  */
 export type ApiErrorKind = 'network' | 'unauthorized' | 'forbidden' | 'untrusted-origin' | 'not-found' | 'conflict' | 'validation' | 'rate-limited' | 'server';
 
+/** 서버가 답하지 않을 때 기다리는 최대 시간. 지나면 network 오류로 끝나 화면이 다시 시도하게 한다. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
@@ -65,7 +68,7 @@ export async function request(path: string, options: RequestInit = {}): Promise<
   if (options.body !== undefined && options.body !== null) headers.set('Content-Type', 'application/json');
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/${path.replace(/^\//, '')}`, { ...options, headers });
+    response = await fetch(`${baseUrl}/${path.replace(/^\//, '')}`, { ...options, headers, signal: options.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   } catch {
     throw new ApiError('network', null);
   }
