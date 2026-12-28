@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { setUnauthorizedHandler } from '../../lib/api/client';
 import { fetchSession } from './api';
+import { onSignInElsewhere } from './tabSync';
 import type { Session, SignOutReason } from './types';
 
-// 로그인 세션(메모리). 새로고침하면 fetchSession으로 서버에 다시 묻는다. 브라우저 저장소에는 아무것도 쓰지 않는다.
+// 로그인 세션(메모리). 새로고침하면 fetchSession으로 서버에 다시 묻는다. 세션은 브라우저 저장소에 쓰지 않는다.
 
 export type AuthState =
   | { status: 'loading' }
@@ -60,6 +61,8 @@ export function markExpired() {
 }
 
 setUnauthorizedHandler(markExpired);
+// 남아 있던 로그인은 새 로그인이 대신했다. 로그인 화면의 경고와 다시 시도를 거둔다.
+onSignInElsewhere(() => { if (state.status === 'anonymous' && state.logoutFailed) setLogoutFailed(false); });
 
 export function useAuth() { return useSyncExternalStore(subscribeAuth, getAuthState, getAuthState); }
 

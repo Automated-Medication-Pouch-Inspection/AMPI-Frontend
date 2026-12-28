@@ -170,15 +170,120 @@ test('다시 로그인하는 중에는 로그아웃을 다시 시도하지 않�
 });
 
 test('서버가 답하지 않으면 기다리기를 끝내고 다시 시도하게 한다', async ({ page }) => {
-  // 30초를 기다리지 않도록 제한 시간만 줄인다. 요청에 제한 시간이 없으면 이 검사는 실패한다.
-  await page.addInitScript(() => {
-    const timeout = AbortSignal.timeout.bind(AbortSignal);
-    AbortSignal.timeout = () => timeout(300);
-  });
+  await page.clock.install();
   const server = await fakeServer(page);
   server.override['GET /api/v1/auth/session'] = () => new Promise(() => {});
   await page.goto('/live');
+  await expect(page.getByText('로그인 상태를 확인하는 중…')).toBeVisible();
+  await page.clock.fastForward(30_000);
   await expect(page.getByText('로그인 상태를 확인하지 못했습니다')).toBeVisible();
+});
+
+test.describe('탭 두 개가 로그인을 함께 쓸 때', () => {
+  const MINUTE = 60_000;
+  const pharmacyName = (tab: Page) => tab.getByTestId('topbar-pharmacy');
+  const idleWarning = (tab: Page) => tab.getByTestId('idle-warning');
+
+  /** 두 탭을 모두 실시간 검수 화면으로 연다. 시계는 두 탭이 함께 쓴다. */
+  async function openTwoTabs(page: Page, pharmacies = [ph1]) {
+    await page.clock.install();
+    const server = await fakeServer(page.context(), { pharmacies });
+    await signIn(page);
+    if (pharmacies.length > 1) await page.getByRole('button', { name: pharmacies[0].name }).click();
+    await expect(pharmacyName(page)).toHaveText(pharmacies[0].name);
+    const other = await page.context().newPage();
+    await other.goto('/live');
+    await expect(pharmacyName(other)).toHaveText(pharmacies[0].name);
+    return { server, other };
+  }
+  async function signInAgain(tab: Page) {
+    await tab.getByLabel('이메일').fill('tester@example.com');
+    await tab.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+    await tab.getByRole('button', { name: '로그인', exact: true }).click();
+    await expect(pharmacyName(tab)).toBeVisible();
+  }
+  async function signOut(tab: Page) {
+    await openUserMenu(tab);
+    await tab.getByRole('menuitem', { name: '로그아웃' }).click();
+  }
+
+  test('한 탭을 쓰고 있으면 가만히 둔 탭이 로그아웃하지 않는다', async ({ page }) => {
+    const { server, other } = await openTwoTabs(page);
+    for (let i = 0; i < 3; i++) {
+      await page.clock.fastForward(8 * MINUTE);
+      await page.mouse.move(100 + i * 10, 100);
+      await page.clock.fastForward(1_000);
+    }
+    await page.waitForTimeout(300);
+    await expect(idleWarning(other)).toHaveCount(0);
+    await expect(pharmacyName(other)).toBeVisible();
+    await expect(pharmacyName(page)).toBeVisible();
+    expect(server.signedIn).toBe(true);
+  });
+
+  test('한 탭에서 "계속 사용"을 누르면 다른 탭의 경고도 닫히고, 모두 쓰지 않으면 로그아웃한다', async ({ page }) => {
+    const { server, other } = await openTwoTabs(page);
+    await page.clock.fastForward(14.5 * MINUTE);
+    await expect(idleWarning(page)).toBeVisible();
+    await expect(idleWarning(other)).toBeVisible();
+    await page.getByRole('button', { name: '계속 사용' }).click();
+    await page.clock.fastForward(1_000);
+    await expect(idleWarning(other)).toBeHidden();
+    await page.clock.fastForward(MINUTE);
+    await expect(pharmacyName(other)).toBeVisible();
+    expect(server.signedIn).toBe(true);
+    await page.clock.fastForward(15 * MINUTE);
+    await expect(page.getByTestId('login-reason')).toContainText('자동으로 로그아웃했습니다');
+    await expect(other.getByTestId('login-reason')).toContainText('자동으로 로그아웃했습니다');
+    expect(server.signedIn).toBe(false);
+  });
+
+  test('만료된 뒤 한 탭에서 다시 로그인했으면, 다른 탭의 "다시 로그인"이 그 로그인을 끝내지 않는다', async ({ page }) => {
+    const { server, other } = await openTwoTabs(page);
+    server.signedIn = false;
+    await page.clock.fastForward(3_000);
+    await expect(page.getByTestId('session-expired')).toBeVisible();
+    await expect(other.getByTestId('session-expired')).toBeVisible();
+    await page.getByRole('button', { name: '다시 로그인' }).click();
+    await signInAgain(page);
+    await other.getByRole('button', { name: '다시 로그인' }).click();
+    await expect(other.getByTestId('login-reason')).toContainText('로그인이 만료됐습니다');
+    await other.waitForTimeout(300);
+    expect(server.signedIn).toBe(true);
+  });
+
+  test('로그아웃하지 못한 탭은 다른 탭에서 새로 로그인하면 다시 시도하지 않는다', async ({ page }) => {
+    const { server, other } = await openTwoTabs(page);
+    server.override['POST /api/v1/auth/logout'] = route => route.abort();
+    await signOut(page);
+    await expect(page.getByTestId('logout-failed')).toBeVisible();
+    server.override = {};
+    await signOut(other);
+    await expect(other.getByTestId('login-reason')).toBeVisible();
+    await expect.poll(() => server.signedIn).toBe(false);
+    await signInAgain(other);
+    await expect(page.getByTestId('logout-failed')).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForTimeout(300);
+    expect(server.signedIn).toBe(true);
+  });
+
+  test('다른 탭이 약국을 바꿨어도, 약국 선택 화면에서 누른 약국이 열린다', async ({ page }) => {
+    const { server, other } = await openTwoTabs(page, [ph1, ph2]);
+    await openUserMenu(page);
+    await page.getByRole('menuitem', { name: '약국 변경' }).click();
+    await expect(page.getByRole('button', { name: ph1.name })).toContainText('지금 선택됨');
+    await openUserMenu(other);
+    await other.getByRole('menuitem', { name: '약국 변경' }).click();
+    await other.getByRole('button', { name: ph2.name }).click();
+    await expect(pharmacyName(other)).toHaveText(ph2.name);
+    await page.getByRole('button', { name: ph1.name }).click();
+    await expect(pharmacyName(page)).toHaveText(ph1.name);
+    await page.clock.fastForward(3_000);
+    await expect(pharmacyName(other)).toHaveText(ph1.name);
+    await expect(pharmacyName(page)).toHaveText(ph1.name);
+    expect(server.selected).toBe(ph1.id);
+  });
 });
 
 const pendingScreens: [string, string, 'not-connected' | 'preparing'][] = [
