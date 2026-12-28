@@ -290,6 +290,8 @@ export async function expectUnconfirmed(page: Page, count: number) {
 
 export async function expectNoLayoutOrAxeProblem(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // 창이 여닫히는 도중에는 글자가 흐려 색 대비가 잠깐 낮게 나온다. 끝이 있는 전환 효과가 끝난 뒤에 검사한다.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter(item => Number.isFinite(item.effect?.getComputedTiming().endTime)).map(item => item.finished)));
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
   expect(violations.map(item => `${item.id}: ${item.nodes[0].html.slice(0, 120)}`)).toEqual([]);
 }

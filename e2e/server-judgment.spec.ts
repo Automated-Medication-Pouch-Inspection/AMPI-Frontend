@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { chooseDecision, expect, openUserMenu, pagination, pick, query, resultHeading, resultRows, selectBox, test, waitLoaded } from './fixtures';
-import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, feedOf, open, PASSWORD, ph1, ph2, poll, popup, readFailed, sounds, type FakeInspection, type FakeServer } from './serverFixtures';
+import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, feedOf, open, PASSWORD, ph1, ph2, poll, popup, problem, readFailed, sounds, type FakeInspection, type FakeServer } from './serverFixtures';
 
 // 서버 모드의 약포지 판정(S-04)과 검수 이력(S-05). 백엔드 응답은 serverFixtures.ts가 흉내 낸다.
 
@@ -262,6 +262,113 @@ test('저장하는 중에 다른 화면으로 가면, 끝난 뒤 옮기지 않�
   await topbarCount(page, 1);
 });
 
+const savingDialog = (page: Page) => page.getByRole('dialog').filter({ has: page.getByTestId('exit-held') });
+
+test('저장이 끝날 때까지 약국 변경과 로그아웃을 막고 이유를 알리며, 실패하면 그 자리에서 결과를 보여 준다', async ({ page }) => {
+  const { server, item } = await openPouch(page, { pharmacies: [ph1, ph2] });
+  const wait = held(route => fail(route, 500, 'internal'));
+  server.feedOverride[judgmentName(item)] = wait.handler;
+  await fillFalsePositive(page);
+  await saveButton(page).click();
+  for (const name of ['약국 변경', '로그아웃']) {
+    await openUserMenu(page);
+    await page.getByRole('menuitem', { name }).click();
+    await expect(savingDialog(page)).toContainText('판정을 저장하는 중입니다');
+    await expect(page).toHaveURL(/\/inspections\//);
+    if (name === '약국 변경') await page.getByRole('button', { name: '확인', exact: true }).click();
+    if (name === '약국 변경') await expect(savingDialog(page)).toHaveCount(0);
+  }
+  // 끝나면 창이 스스로 닫히고, 가려져 있던 실패 안내로 간다.
+  wait.release();
+  await expect(savingDialog(page)).toHaveCount(0);
+  await expect(saveError(page)).toContainText('판정을 저장하지 못했습니다');
+  await expect(page.locator('.save-error-region')).toBeFocused();
+  expect(server.signedIn).toBe(true);
+  // 저장이 끝났으므로 이제는 나갈 수 있다. 저장하지 않은 입력은 평소처럼 묻는다.
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '약국 변경' }).click();
+  await dialog(page).getByRole('button', { name: '저장하지 않고 이동' }).click();
+  await expect(page).toHaveURL(/\/select-pharmacy$/);
+});
+
+test('저장하는 중에 다른 화면으로 옮긴 뒤에도, 결과를 알릴 때까지 약국 변경과 로그아웃을 막는다', async ({ page }) => {
+  const { server, item } = await openPouch(page, { pharmacies: [ph1, ph2] });
+  const wait = held(route => fail(route, 500, 'internal'));
+  server.feedOverride[judgmentName(item)] = wait.handler;
+  await fillFalsePositive(page);
+  await saveButton(page).click();
+  await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+  await dialog(page).getByRole('button', { name: '이동' }).click();
+  await expect(page).toHaveURL(/\/history$/);
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '약국 변경' }).click();
+  await expect(savingDialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/history$/);
+  wait.release();
+  await expect(page.locator('.flash-notice')).toContainText('#0001 판정을 저장하지 못했습니다');
+  await expect(savingDialog(page)).toHaveCount(0);
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '로그아웃' }).click();
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test('이동할지 묻는 동안 저장이 실패하면, 묻던 창을 닫고 실패를 보여 준다', async ({ page }) => {
+  const { server, item } = await openPouch(page);
+  const wait = held(route => fail(route, 500, 'internal'));
+  server.feedOverride[judgmentName(item)] = wait.handler;
+  await fillFalsePositive(page);
+  await saveButton(page).click();
+  await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+  await expect(dialog(page)).toContainText('판정을 저장하는 중입니다');
+  wait.release();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(saveError(page)).toContainText('판정을 저장하지 못했습니다');
+  await expect(page.locator('.save-error-region')).toBeFocused();
+  // 다시 이동하면 저장하지 않은 입력이 있다고 묻는다.
+  await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+  await expect(dialog(page)).toContainText('저장하지 않은 판정이 있습니다');
+});
+
+test('저장하는 중이어도 자동 로그아웃은 막지 않고, 경고 창의 "지금 로그아웃"만 막는다', async ({ page }) => {
+  const { server, item } = await openPouch(page);
+  const wait = held(route => route.fulfill(feedOf(server).save(item.id, route.request().postDataJSON())));
+  await fillFalsePositive(page);
+  await page.clock.fastForward(14 * 60_000 + 10_000);
+  await expect(page.getByTestId('idle-warning')).toBeVisible();
+  // 경고 창이 뜬 채로 저장을 시작한다(창 뒤의 단축키 대신 화면의 버튼을 직접 누른다).
+  server.feedOverride[judgmentName(item)] = wait.handler;
+  await saveButton(page).evaluate((button: HTMLElement) => button.click());
+  await expect(saveButton(page)).toHaveText('저장 중…');
+  await page.getByRole('button', { name: '지금 로그아웃' }).click();
+  await expect(savingDialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/inspections\//);
+  // 저장 요청의 제한 시간(30초)보다 먼저 끝나도록 한 번에 돌린다.
+  await page.clock.fastForward(16 * 60_000);
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByTestId('login-reason')).toContainText('자동으로 로그아웃했습니다');
+  wait.release();
+});
+
+test('저장하는 중에 브라우저의 앞으로 가기로 약국 선택 화면에 가는 것도 막는다', async ({ page }) => {
+  const { server, item } = await openPouch(page, { pharmacies: [ph1, ph2] });
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '약국 변경' }).click();
+  await expect(page).toHaveURL(/\/select-pharmacy$/);
+  await page.goBack();
+  await expect(saveButton(page)).toBeVisible();
+  const wait = held(route => route.fulfill(feedOf(server).save(item.id, route.request().postDataJSON())));
+  server.feedOverride[judgmentName(item)] = wait.handler;
+  await fillFalsePositive(page);
+  await saveButton(page).click();
+  await page.evaluate(() => history.forward());
+  await expect(savingDialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/inspections\//);
+  wait.release();
+  await expect(page).toHaveURL(/\/live$/);
+  await expect(savingDialog(page)).toHaveCount(0);
+  await expect(page.locator('.flash-notice')).toContainText('#0001 판정이 저장됐습니다');
+});
+
 // ── 약포지 불러오기 ──
 
 test('없는 약포지와 불러오기 실패를 구분하고, 다시 시도할 수 있다', async ({ page }) => {
@@ -360,6 +467,108 @@ test('장비가 돌아오면, 막힌 동안 연 오래된 약포지의 이미지
   feedOf(server).setMasking(0, 'ok');
   await poll(page, server);
   await expect(page.locator('.image-viewer img')).toHaveCount(1);
+});
+
+/** 서버처럼, 장비 마스킹이 정상이 아니면 모든 약포지의 이미지 주소를 빼고 준다. */
+function setServerMasking(server: FakeServer, status: 'ok' | 'failed') {
+  const feed = feedOf(server);
+  for (const item of feed.items) item.image = { url: status === 'ok' ? `/api/v1/pharmacies/${ph1.id}/inspections/${item.id}/images/top` : null, maskingStatus: status };
+  feed.setMasking(0, status);
+}
+
+test('판정이 끝난 오래된 약포지도, 마스킹이 돌아오면 이미지가 다시 열린다', async ({ page }) => {
+  let old!: FakeInspection;
+  const server = await open(page, ({ feeds }) => {
+    old = feeds[ph1.id].pouch('anomaly', { quiet: true });
+    for (let i = 0; i < 105; i++) feeds[ph1.id].pouch('match', { quiet: true });
+  });
+  setServerMasking(server, 'failed');
+  await poll(page, server);
+  await page.getByRole('link', { name: `${DEVICE} #0001 약포지 확인` }).click();
+  await expect(page.locator('.image-viewer').getByTestId('masking-blocked')).toBeVisible();
+  // 다른 약사가 판정해 미확인에서 빠졌다. 복구된 순간에는 화면이 이 약포지를 가지고 있지만, 다시 받은 스냅샷에는 없다.
+  feedOf(server).judge(old);
+  setServerMasking(server, 'ok');
+  await poll(page, server);
+  await expect(page.locator('.image-viewer img')).toHaveCount(1);
+});
+
+test('마스킹이 풀렸다가 한 번의 확인 사이에 돌아와도 이미지가 다시 열린다', async ({ page }) => {
+  let old!: FakeInspection;
+  const server = await open(page, ({ feeds }) => {
+    old = feeds[ph1.id].pouch('match', { quiet: true });
+    for (let i = 0; i < 105; i++) feeds[ph1.id].pouch('match', { quiet: true });
+  });
+  await page.goto('/history');
+  await waitLoaded(page);
+  setServerMasking(server, 'failed');
+  await page.evaluate(id => { history.pushState(null, '', `/inspections/${id}`); dispatchEvent(new PopStateEvent('popstate')); }, old.id);
+  await expect(page.locator('.image-viewer').getByTestId('masking-blocked')).toBeVisible();
+  setServerMasking(server, 'ok');
+  await poll(page, server);
+  await expect(page.locator('.image-viewer img')).toHaveCount(1);
+});
+
+test('이미지가 원래 막힌 약포지는 장비가 정상이어도 되풀이해서 묻지 않는다', async ({ page }) => {
+  let old!: FakeInspection;
+  const server = await open(page, ({ feeds }) => {
+    old = feeds[ph1.id].pouch('match', { quiet: true, image: { url: null, maskingStatus: 'failed' } });
+    for (let i = 0; i < 105; i++) feeds[ph1.id].pouch('match', { quiet: true });
+  });
+  await page.goto(`/inspections/${old.id}`);
+  await expect(page.locator('.image-viewer').getByTestId('masking-blocked')).toBeVisible();
+  await poll(page, server, 4);
+  expect(server.calls.filter(call => call.path.endsWith(`/inspections/${old.id}`)).length).toBeLessThanOrEqual(3);
+});
+
+test('화면을 연 뒤 100건 넘게 촬영되고 스냅샷을 다시 받아도, 직후 약포지는 바로 다음 약포지다', async ({ page }) => {
+  let last!: FakeInspection;
+  const server = await open(page, ({ feeds }) => { last = feeds[ph1.id].pouch('anomaly', { quiet: true }); });
+  const feed = feedOf(server);
+  await page.getByRole('link', { name: `${DEVICE} #0001 약포지 확인` }).click();
+  await expect(page.getByText('직후 약포지가 없습니다.')).toBeVisible();
+  for (let i = 0; i < 130; i++) feed.pouch('match', { quiet: true });
+  const next = page.getByRole('link', { name: '#0002 판정 화면 보기' });
+  // 중간이 빠진 채로 다시 받는다. 서버에 묻지 못하면 엉뚱한 약포지 대신 받지 못했다고 알린다.
+  server.feedOverride.events = route => fail(route, 409, 'inspection_feed_cursor_ahead');
+  server.feedOverride[`inspections/${last.id}`] = readFailed;
+  await poll(page, server);
+  await expect(page.getByText('직후 약포지를 불러오지 못했습니다.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /#\d+ 판정 화면 보기/ })).toHaveCount(0);
+  server.feedOverride = {};
+  await page.getByRole('button', { name: '직후 약포지 다시 불러오기' }).click();
+  await expect(next).toBeVisible();
+  await poll(page, server, 2);
+  await expect(next).toBeVisible();
+  // 확인이 이어져도 같은 것을 되풀이해서 묻지 않는다.
+  const asked = server.calls.filter(call => call.path.endsWith(`/inspections/${last.id}`)).length;
+  await poll(page, server, 3);
+  expect(server.calls.filter(call => call.path.endsWith(`/inspections/${last.id}`))).toHaveLength(asked);
+});
+
+test('판정 화면에서 사진을 받지 못해도, 입력을 잃지 않고 다시 시도할 수 있다', async ({ page }) => {
+  let item!: FakeInspection;
+  const server = await open(page, ({ feeds }) => { item = feeds[ph1.id].pouch('anomaly', { quiet: true }); });
+  const viewer = page.locator('.image-viewer');
+  server.feedOverride[`inspections/${item.id}/images/top`] = readFailed;
+  await page.goto(`/inspections/${item.id}`);
+  await expect(viewer.getByTestId('image-failed')).toBeVisible();
+  await fillFalsePositive(page);
+  server.feedOverride = {};
+  await viewer.getByRole('button', { name: '사진 다시 시도' }).click();
+  await expect(viewer.locator('img')).toBeFocused();
+  await expect(memo(page)).toHaveValue('그림자');
+  // 연결이 끊겼다 돌아오면 누르지 않아도 다시 받는다.
+  server.feedOverride = { [`inspections/${item.id}/images/top`]: readFailed, events: readFailed };
+  await page.reload();
+  await expect(viewer.getByTestId('image-failed')).toBeVisible();
+  await poll(page, server);
+  await expect(problem(page)).toBeVisible();
+  await fillFalsePositive(page);
+  server.feedOverride = {};
+  await poll(page, server, 2);
+  await expect(viewer.locator('img')).toHaveCount(1);
+  await expect(memo(page)).toHaveValue('그림자');
 });
 
 // ── 약국 변경·로그아웃 ──
@@ -505,8 +714,18 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
     await page.goto(`/inspections/${item.id}`);
     await expect(saveButton(page)).toBeVisible();
     await expectNoLayoutOrAxeProblem(page);
-    server.feedOverride[judgmentName(item)] = readFailed;
     await fillFalsePositive(page);
+    const wait = held(readFailed);
+    server.feedOverride[judgmentName(item)] = wait.handler;
+    await saveButton(page).click();
+    await openUserMenu(page);
+    await page.getByRole('menuitem', { name: '로그아웃' }).click();
+    await expect(savingDialog(page).getByRole('button', { name: '확인', exact: true })).toBeFocused();
+    await expectNoLayoutOrAxeProblem(page);
+    wait.release();
+    await expect(savingDialog(page)).toHaveCount(0);
+    await expect(saveError(page)).toBeVisible();
+    server.feedOverride[judgmentName(item)] = readFailed;
     await saveButton(page).click();
     await expect(saveError(page)).toBeVisible();
     await expectNoLayoutOrAxeProblem(page);

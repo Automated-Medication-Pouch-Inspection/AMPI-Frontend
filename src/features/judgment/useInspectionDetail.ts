@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useApiData } from '../../hooks/useApiData';
 import type { ApiErrorKind } from '../../lib/api/client';
 import { serverMode } from '../../lib/api/mode';
@@ -49,11 +49,11 @@ function useMockDetail(id: InspectionId): InspectionDetail {
 
 /** 상세를 한 번 받고, 그 뒤에 바뀐 것(다른 약사의 판정, 뒤늦게 이상으로 바뀜)은 실시간 검수 데이터에서 받는다. */
 function useServerDetail(id: InspectionId): InspectionDetail {
-  const { inspections, devices } = useLiveData();
+  const { inspections, devices, completeSince } = useLiveData();
   const load = useCallback(async () => {
     // 상세보다 나중에 온 변경인지 구분하려고, 요청을 보낼 때 화면이 이미 가진 내용을 함께 기억한다.
-    const held = getFeed().inspections.find(row => row.id === id);
-    return { ...await fetchInspection(id), held };
+    const { inspections: rows, completeSince: since } = getFeed();
+    return { ...await fetchInspection(id), held: rows.find(row => row.id === id), since };
   }, [id]);
   const { state, reload } = useApiData(load);
   const answer = state.status === 'ready' ? state.data : null;
@@ -64,11 +64,20 @@ function useServerDetail(id: InspectionId): InspectionDetail {
   if (item && live && (live.version > item.version || (live.version === item.version && live !== answer!.held))) item = live;
 
   const previous = useNeighbor(answer?.previousId ?? null, inspections, device);
-  // 상세를 받을 때 직후가 없었으면, 그 뒤에 촬영한 것은 실시간 검수 데이터에 빠짐없이 있다.
+  // 상세를 받을 때 직후가 없었으면, 그 뒤에 촬영한 것은 이벤트로 빠짐없이 온다. 단, 그사이 스냅샷을 다시 받으면
+  // 최근 100건만 남아 바로 다음 약포지가 빠졌을 수 있다. 이때(gap)는 가진 것에서 고르지 않고 서버에 다시 묻는다.
+  const gap = item && answer!.nextId === null && completeSince !== answer!.since && completeSince !== null && completeSince > item.capturedAt ? completeSince : null;
+  const loadNext = useCallback(async () => ({ gap, id: gap === null ? null : (await fetchInspection(id)).nextId }), [id, gap]);
+  const asked = useApiData(loadNext);
+  // gap이 막 바뀌었으면 아직 이전 답이 남아 있다.
+  const found = asked.state.status === 'ready' && asked.state.data.gap === gap ? asked.state.data : null;
   const following = item && answer!.nextId === null
     ? selectDeviceTimeline(inspections, item.deviceId).find(row => row.capturedAt > item!.capturedAt && koreanDay(row.capturedAt) === koreanDay(item!.capturedAt))
     : undefined;
-  const next = useNeighbor(answer?.nextId ?? following?.id ?? null, inspections, device);
+  const settled = gap === null || found !== null;
+  const nextId = answer?.nextId ?? found?.id ?? following?.id ?? null;
+  const nextItem = useNeighbor(settled ? nextId : null, inspections, device);
+  const next: Neighbor = settled ? nextItem : asked.state.status === 'error' ? { status: 'error', retry: asked.reload } : { status: 'loading' };
 
   if (state.status === 'loading') return state;
   // 422는 주소의 ID가 서버의 ID 형식이 아니라는 뜻이다. 그런 약포지는 없다.
@@ -78,23 +87,23 @@ function useServerDetail(id: InspectionId): InspectionDetail {
 }
 
 /**
- * 장비의 마스킹이 정상으로 돌아오면 약포지를 다시 받는다. 막힌 동안 받은 약포지에는 이미지 주소가 없다.
- * 실시간 검수 데이터에 있는 약포지는 스냅샷이 다시 채우므로(feedStore.ts), 거기에 없는 오래된 약포지만 받는다.
+ * 막힌 동안 받은 약포지에는 이미지 주소가 없다. 장비는 정상인데 약포지가 아직 막혀 있으면 다시 받는다.
+ * 실시간 검수 데이터에 있는 약포지는 스냅샷이 다시 채우므로(feedStore.ts), 거기에 없는 약포지만 받는다.
+ * 이미지가 원래 막힌 약포지는 다시 받아도 그대로다. 되풀이하지 않게 장비 상태를 새로 받았을 때(device가 바뀜)만 묻는다.
  */
 function useReopened(item: Inspection | undefined, device: Device | undefined, inspections: Inspection[]) {
   const [reopened, setReopened] = useState<Inspection | null>(null);
-  const before = useRef(device?.maskingStatus);
-  const id = item?.id;
-  const held = inspections.some(row => row.id === id);
-  const masking = device?.maskingStatus;
+  const shown = item && reopened?.id === item.id && reopened.version >= item.version ? reopened : item;
+  const id = shown?.id;
+  const stuck = shown !== undefined && shown.image.maskingStatus !== 'ok' && device?.maskingStatus === 'ok' && !inspections.some(row => row.id === id);
   useEffect(() => {
-    const recovered = masking === 'ok' && before.current !== undefined && before.current !== 'ok';
-    before.current = masking;
-    if (!recovered || !id || held) return;
-    // 받지 못하면 차단된 채로 둔다. 화면을 다시 열면 새로 받는다.
-    void fetchInspection(id).then(answer => setReopened(answer.item), () => undefined);
-  }, [masking, id, held]);
-  return item && reopened?.id === item.id && reopened.version >= item.version ? reopened : item;
+    if (!stuck || !id) return;
+    let current = true;
+    // 받지 못하면 차단된 채로 둔다. 장비 상태가 다시 오거나 화면을 다시 열면 새로 받는다.
+    void fetchInspection(id).then(answer => { if (current) setReopened(answer.item); }, () => undefined);
+    return () => { current = false; };
+  }, [stuck, id, device]);
+  return shown;
 }
 
 /** 실시간 검수 데이터에 있으면 그것을 쓰고, 없으면 서버에 묻는다. */

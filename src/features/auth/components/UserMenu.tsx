@@ -2,6 +2,7 @@ import { Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { requestExit } from '../../../components/ui/exitHold';
 import { requestLeave } from '../../../components/ui/leaveGuard';
 import { settingsEntry } from '../../settings/settingsEntry';
 import { roleLabel } from '../authRules';
@@ -11,6 +12,7 @@ import { useSignOut, type LoginState } from '../useSignOut';
 // 상단바 사용자 메뉴(V1-604): 사용자 정보, 약국 변경(소속이 여러 곳일 때), 계정 관리(관리약사), 설정, 로그아웃.
 // 운영자(S-13)는 약국 화면을 쓰지 않으므로 로그아웃만 보인다.
 // 저장하지 않은 판정이 있으면 이동 전에 S-04의 확인 창을 거친다(leaveGuard).
+// 판정을 저장하는 중에는 약국 변경과 로그아웃을 하지 않고 이유를 알린다(exitHold).
 export function UserMenu() {
   const session = useSession();
   const navigate = useNavigate();
@@ -48,11 +50,11 @@ export function UserMenu() {
     if (key === 'pharmacy') {
       // 돌아올 때 S-04의 진입 정보(복귀 위치)도 그대로 돌려준다.
       const from = `${location.pathname}${location.search}`;
-      requestLeave(() => navigate('/select-pharmacy', { state: { from, fromState: location.state } satisfies LoginState }));
+      requestExit(() => requestLeave(() => navigate('/select-pharmacy', { state: { from, fromState: location.state } satisfies LoginState })));
     }
     if (key === 'accounts') requestLeave(() => navigate('/accounts'));
     if (key === 'settings') requestLeave(() => navigate('/settings/notifications', { state: settingsEntry(location) }));
-    if (key === 'logout') requestLeave(() => signOut('logged-out'));
+    if (key === 'logout') requestExit(() => requestLeave(() => signOut('logged-out')));
   };
 
   // 메뉴를 상단바(banner 영역) 안에 그려 화면 읽기 프로그램이 상단바의 일부로 읽게 한다.

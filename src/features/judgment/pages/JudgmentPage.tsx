@@ -1,6 +1,7 @@
 import { Alert, Button, Grid, Modal, Result, Skeleton } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { holdExit, requestExit } from '../../../components/ui/exitHold';
 import { setLeaveGuard } from '../../../components/ui/leaveGuard';
 import { showNotice } from '../../../components/ui/noticeStore';
 import { usePageTitle } from '../../../hooks/usePageTitle';
@@ -127,11 +128,20 @@ function JudgmentScreen({ id }: { id: string }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
+  // 저장하는 중에 띄운 이동 확인 창을 닫는 함수. 저장이 끝나면 창의 문구가 더는 맞지 않는다.
+  const closeSavingConfirm = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (saving) return;
+    closeSavingConfirm.current?.();
+    closeSavingConfirm.current = null;
+  }, [saving]);
+
   function confirmLeave(proceed: () => void, stay?: () => void) {
-    modal.confirm({
+    const answer = (then?: () => void) => () => { closeSavingConfirm.current = null; then?.(); };
+    const confirm = modal.confirm({
       title: savingRef.current ? '판정을 저장하는 중입니다' : revising ? '저장하지 않은 판정 변경이 있습니다' : '저장하지 않은 판정이 있습니다',
       content: savingRef.current && serverMode
-        ? '이미 보낸 판정은 이동한 뒤에도 저장될 수 있습니다. 결과는 이동한 화면에서 알려 드립니다.'
+        ? '이미 보낸 판정은 이동한 뒤에도 저장될 수 있습니다. 결과가 나오면 이동한 화면에서 알려 드립니다. 그 전에 창을 닫거나 로그아웃되면 알릴 수 없으니, 약포지를 다시 열어 확인하세요.'
         : unsure
         ? '앞서 보낸 판정이 서버에 저장됐는지 확인하지 못했습니다. 이동한 뒤 약포지를 다시 열어 확인하세요.'
         : revising
@@ -141,9 +151,16 @@ function JudgmentScreen({ id }: { id: string }) {
       cancelText: '계속 입력',
       // 무심코 누른 Enter로 입력이 사라지지 않게 안전한 버튼에 처음 포커스를 둔다.
       autoFocusButton: 'cancel',
-      onOk: proceed,
-      onCancel: stay,
+      onOk: answer(proceed),
+      onCancel: answer(stay),
     });
+    if (!savingRef.current) return;
+    closeSavingConfirm.current = () => {
+      // 저장 실패 안내로 옮긴 포커스를 처음 누른 링크로 되돌리지 않는다.
+      confirm.update({ focusTriggerAfterClose: false });
+      confirm.destroy();
+      stay?.();
+    };
   }
 
   // 이미 확인했거나 저장을 마친 이동은 다시 묻지 않는다.
@@ -171,6 +188,12 @@ function JudgmentScreen({ id }: { id: string }) {
   useEffect(() => {
     // 확인 창이 떠 있는 동안 뒤로 가기를 또 눌러도 창은 하나만 띄운다.
     if (blocker.state !== 'blocked' || leaveOpenRef.current) return;
+    // 앞으로 가기로 약국 선택 화면에 가는 것도 약국 변경이다. 그 화면에서는 저장 결과를 알릴 수 없다.
+    if (savingRef.current && blocker.location.pathname === '/select-pharmacy') {
+      requestExit(() => undefined);
+      blocker.reset();
+      return;
+    }
     leaveOpenRef.current = true;
     const close = (action: 'proceed' | 'reset') => { leaveOpenRef.current = false; blockerRef.current[action]?.(); };
     confirmLeaveRef.current(() => close('proceed'), () => close('reset'));
@@ -333,6 +356,7 @@ function JudgmentScreen({ id }: { id: string }) {
     }
     const revised = override !== undefined || active.kind === 'revise';
     savingRef.current = true;
+    const releaseExit = holdExit();
     setSaving(true);
     setSaveError(null);
     setStatus(null);
@@ -376,6 +400,8 @@ function JudgmentScreen({ id }: { id: string }) {
       }
       setSaveError(saveProblem(error, revised, unsure !== null));
       requestAnimationFrame(() => formRef.current?.focusSaveError());
+    } finally {
+      releaseExit();
     }
   }
 

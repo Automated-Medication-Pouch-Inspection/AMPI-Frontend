@@ -1,5 +1,6 @@
 import { Button, Modal } from 'antd';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { requestExit } from '../../../components/ui/exitHold';
 import { hasUnsavedInput } from '../../../components/ui/leaveGuard';
 import { getIdleConfig, subscribeIdleConfig } from '../idleConfig';
 import { lastSharedActivity, shareActivity } from '../tabSync';
@@ -72,7 +73,7 @@ export function IdleLogout() {
       keyboard={false}
       afterOpenChange={open => { if (open) continueRef.current?.focus(); }}
       footer={[
-        <Button key="logout" onClick={() => { keepUsing(); signOut('logged-out'); }}>지금 로그아웃</Button>,
+        <Button key="logout" onClick={() => { keepUsing(); requestExit(() => signOut('logged-out')); }}>지금 로그아웃</Button>,
         <Button key="continue" ref={continueRef} type="primary" onClick={keepUsing}>계속 사용</Button>,
       ]}
     >
