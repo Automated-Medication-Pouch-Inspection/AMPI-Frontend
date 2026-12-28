@@ -231,8 +231,6 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .history-error { margin-bottom: 14px; }
 .history-loading, .history-empty { padding: 32px 0; text-align: center; display: grid; gap: 8px; justify-items: center; }
 .history-loading .ant-skeleton { text-align: left; }
-/* 카드 글자 위에 겹쳐도 읽히게 한다. */
-.history-loading-tip { padding: 4px 10px; border-radius: 8px; background: var(--surface); }
 .empty-title { margin: 0; font-size: 16px; font-weight: 600; }
 .history-empty p { margin: 0; }
 .decision-cell { display: inline-flex; align-items: center; gap: 2px; }
@@ -539,8 +537,6 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
 }
 
 @media (min-width: 768px) and (max-width: 1199px) {
-  /* 장비가 한 대뿐이면 좁은 칸의 절반만 쓰지 않게 한다. */
-  .device-grid > .device-card:only-child { grid-column: 1 / -1; }
   .app-shell .topbar, .app-shell .main-content { padding-inline: 24px; }
   .app-shell .topbar { padding-block: 12px; }
   .app-shell .topbar-right { gap: 12px; font-size: 14px; }
