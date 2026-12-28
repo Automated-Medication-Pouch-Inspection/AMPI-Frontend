@@ -34,5 +34,6 @@ export function historyDetailLink(item: Inspection, currentUrl: string) {
   return {
     to: `/inspections/${item.id}`,
     state: { from: { screen: 'history', url: currentUrl } },
+    'aria-label': `${item.deviceName} ${item.sequenceNo} 상세 보기`,
   };
 }

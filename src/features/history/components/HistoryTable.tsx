@@ -24,7 +24,7 @@ export function HistoryTable({ items, currentUrl, loading }: HistoryTableProps) 
         {
           title: '상세',
           key: 'detail',
-          render: (_, item) => <Link className="table-link" {...historyDetailLink(item, currentUrl)} aria-label={`${item.deviceName} ${item.sequenceNo} 상세 보기`}>상세 보기</Link>,
+          render: (_, item) => <Link className="table-link" {...historyDetailLink(item, currentUrl)}>상세 보기</Link>,
         },
       ]}
     />
