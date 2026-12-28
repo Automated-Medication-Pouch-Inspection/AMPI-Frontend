@@ -163,9 +163,12 @@ export function toFeedCounts(value: unknown): FeedCounts {
   };
 }
 
-export function toUnconfirmedPage(value: unknown): UnconfirmedPage {
+/** afterId: 요청에 보낸 위치. 다음 위치가 그대로면 같은 페이지를 끝없이 묻게 되므로 읽을 수 없는 응답으로 본다. */
+export function toUnconfirmedPage(value: unknown, afterId: string | null = null): UnconfirmedPage {
   const page = record(value);
-  return { items: list(page.items, toInspection), nextAfterId: nullable(page.nextAfterId, text) };
+  const result = { items: list(page.items, toInspection), nextAfterId: nullable(page.nextAfterId, text) };
+  if (result.nextAfterId !== null && result.nextAfterId === afterId) return invalid();
+  return result;
 }
 
 export function toFeedSnapshot(value: unknown): FeedSnapshot {

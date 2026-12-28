@@ -35,13 +35,18 @@ export function loadSession(force = false) {
 
 export function setSession(session: Session) { set({ status: 'authenticated', session, expired: false }); }
 
+/** 이 탭에서 로그인한 사람의 세션인지. 로그인 쿠키는 탭끼리 함께 써서, 서버에 다시 물으면 다른 탭에서 로그인한 사람이 올 수 있다. */
+export function isMine(session: Session | null): session is Session {
+  return state.status === 'authenticated' && session?.user.id === state.session.user.id;
+}
+
 /**
  * 화면을 그대로 둔 채 서버에 세션을 다시 묻는다(예: 계정 관리에서 내 역할을 바꾼 뒤).
- * 로딩 화면을 띄우지 않는다. 세션이 끝났으면 만료 창을 띄운다.
+ * 로딩 화면을 띄우지 않는다. 세션이 끝났거나 다른 사람의 로그인으로 바뀌었으면 만료 창을 띄운다.
  */
 export async function refreshSession() {
   const session = await fetchSession();
-  if (session) setSession(session);
+  if (isMine(session)) setSession(session);
   else markExpired();
 }
 /**
@@ -61,8 +66,13 @@ export function markExpired() {
 }
 
 setUnauthorizedHandler(markExpired);
-// 남아 있던 로그인은 새 로그인이 대신했다. 로그인 화면의 경고와 다시 시도를 거둔다.
-onSignInElsewhere(() => { if (state.status === 'anonymous' && state.logoutFailed) setLogoutFailed(false); });
+onSignInElsewhere(() => {
+  // 남아 있던 로그인은 새 로그인이 대신했다. 로그인 화면의 경고와 다시 시도를 거둔다.
+  if (state.status === 'anonymous' && state.logoutFailed) setLogoutFailed(false);
+  // 다른 사람이 로그인했으면 이 탭에서 저장한 것이 그 사람 이름으로 남는다. 이 탭의 로그인은 서버가 끝냈으므로 만료로 알린다.
+  // 누구인지 확인하지 못해도 이어 쓰지 않는다.
+  if (state.status === 'authenticated' && !state.expired) fetchSession().then(session => { if (!isMine(session)) markExpired(); }, markExpired);
+});
 
 export function useAuth() { return useSyncExternalStore(subscribeAuth, getAuthState, getAuthState); }
 

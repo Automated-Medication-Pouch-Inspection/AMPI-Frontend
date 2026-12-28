@@ -241,17 +241,21 @@ test('로그아웃하면 확인을 멈추고, 다시 로그인하면 처음 상�
   expect(server.feedCalls()[before]).toMatch(/^snapshot/);
 });
 
+async function expectStoppedByExpiry(page: Page, server: FakeServer) {
+  await expect(problem(page)).toContainText('로그인이 만료돼');
+  const before = server.feedCalls().length;
+  await page.clock.fastForward(20_000);
+  await page.waitForTimeout(200);
+  expect(server.feedCalls()).toHaveLength(before);
+}
+
 test('로그인이 만료되면 만료 창을 띄우고 확인을 멈춘다', async ({ page }) => {
   const server = await open(page);
   await expectUnconfirmed(page, 0);
   server.signedIn = false;
   await poll(page, server);
   await expect(page.getByTestId('session-expired')).toBeVisible();
-  await expect(problem(page)).toContainText('로그인이 만료돼');
-  const before = server.feedCalls().length;
-  await page.clock.fastForward(20_000);
-  await page.waitForTimeout(200);
-  expect(server.feedCalls()).toHaveLength(before);
+  await expectStoppedByExpiry(page, server);
 });
 
 test('다른 탭에서 약국을 바꿨으면 이 탭도 따라가고 이유를 알린다', async ({ page }) => {
@@ -264,6 +268,36 @@ test('다른 탭에서 약국을 바꿨으면 이 탭도 따라가고 이유를 
   await expectUnconfirmed(page, 1);
   await expect(popup(page)).toHaveCount(0);
   await expect(problem(page)).toHaveCount(0);
+});
+
+test('약국이 달라진 이유가 다른 사람의 로그인이면, 그 사람으로 바뀌지 않고 만료로 알린 뒤 확인을 멈춘다', async ({ page }) => {
+  const server = await open(page, () => {}, [ph1, ph2]);
+  await expectUnconfirmed(page, 0);
+  server.email = 'second@example.com';
+  server.selected = ph2.id;
+  await poll(page, server);
+  await expect(page.getByTestId('session-expired')).toBeVisible();
+  await expect(page.getByTestId('topbar-pharmacy')).toHaveText(ph1.name);
+  await expectStoppedByExpiry(page, server);
+});
+
+test('다른 탭에서 약국을 바꿔도, 그 약국에서 고른 장비를 보여 준다', async ({ page }) => {
+  const server = await open(page, ({ feeds }) => {
+    const feed = feeds[ph2.id];
+    feed.devices.push({ id: 'second-device', name: '둘째 장비 2', session: feed.session(), status: feed.status() });
+  }, [ph1, ph2]);
+  const card = (id: unknown) => page.getByTestId(`device-card-${String(id)}`);
+  const follow = async (to: typeof ph1) => {
+    server.selected = to.id;
+    await poll(page, server);
+    await expect(page.getByTestId('topbar-pharmacy')).toHaveText(to.name);
+  };
+  await follow(ph2);
+  await card('second-device').click();
+  await follow(ph1);
+  await card(feedOf(server).devices[0].id).click();
+  await follow(ph2);
+  await expect(card('second-device')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('볼 수 없는 약국이면 서버 끊김과 구분해 알린다', async ({ page }) => {
@@ -317,6 +351,21 @@ test('장비가 끊기면 중단을, 돌아오면 복구를 알리고, 서버 �
   await poll(page, server);
   await expect(page.getByTestId(`device-outage-${id}`)).toHaveCount(0);
   await expect(page.getByTestId(`device-recovered-${id}`)).toBeVisible();
+});
+
+test('다른 장비가 연결 대기 중이면 계속 검수한다고 적지 않는다', async ({ page }) => {
+  const server = await open(page, ({ feeds }) => {
+    const feed = feeds[ph1.id];
+    const waiting = { camera: 'waiting', edge: 'waiting', server: 'waiting' };
+    feed.devices[0].status = feed.status({ connection: 'offline', maskingStatus: 'unknown', offlineSince: NOW, components: { ...waiting, edge: 'disconnected' } });
+    feed.devices.push({ id: 'waiting-device', name: '대기 장비', session: null, status: feed.status({ connection: 'connecting', maskingStatus: 'unknown', components: waiting }) });
+  });
+  const outage = page.getByTestId(`device-outage-${feedOf(server).devices[0].id as string}`);
+  await expect(outage).toContainText('지금 검수되지 않습니다');
+  await expect(outage).not.toContainText('다른 장비는 계속 검수합니다');
+  feedOf(server).setDevice(1, {});
+  await poll(page, server);
+  await expect(outage).toContainText('다른 장비는 계속 검수합니다');
 });
 
 test('끊긴 장비가 돌아오면, 끊긴 동안 막혔던 이미지를 다시 보여 준다', async ({ page }) => {
@@ -450,6 +499,26 @@ test('이전 미확인을 다시 받지 못해도, 실시간 갱신은 멈추지
   await expect(popup(page)).toContainText('#0146');
   await expect(problem(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: '이전 미확인 더 보기' })).toBeVisible();
+});
+
+test('이전 미확인의 다음 위치가 앞으로 가지 않으면, 끝없이 요청하지 않고 새 이상을 계속 알린다', async ({ page }) => {
+  const server = await open(page, manyUnconfirmed);
+  const rows = page.locator('.review-row');
+  const more = page.getByRole('button', { name: '이전 미확인 더 보기' });
+  await expect(rows).toHaveCount(20);
+  // 이미 준 약포지와, 보낸 위치를 그대로 돌려준다.
+  const stuck = (route: Route) => route.fulfill({ json: { ...feedOf(server).unconfirmed(20, null), nextAfterId: new URL(route.request().url()).searchParams.get('afterId') } });
+  server.feedOverride.unconfirmed = stuck;
+  await more.click();
+  await expect(page.getByText('이전 미확인을 받지 못했습니다')).toBeVisible();
+  delete server.feedOverride.unconfirmed;
+  await more.click();
+  await expect(rows).toHaveCount(45);
+  server.feedOverride.unconfirmed = stuck;
+  await resnapshot(page, server);
+  feedOf(server).pouch('anomaly');
+  await poll(page, server);
+  await expect(popup(page)).toContainText('#0146');
 });
 
 const imageLoaded = (page: Page) => page.locator('.capture-image').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0);

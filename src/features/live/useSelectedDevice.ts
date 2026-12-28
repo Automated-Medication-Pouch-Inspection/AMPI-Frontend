@@ -14,11 +14,13 @@ function read(key: string) {
 export function useSelectedDevice(devices: Device[]) {
   const session = useSession();
   const key = `medilux-live-device:${session?.user.id}:${session?.pharmacy?.id}`;
-  const [deviceId, setDeviceId] = useState(() => read(key));
+  // 다른 탭에서 약국을 바꾸면 이 화면이 열린 채로 key만 바뀐다. 앞 약국에서 고른 것은 쓰지 않고 다시 읽는다.
+  const [picked, setPicked] = useState<{ key: string; id: string } | null>(null);
+  const deviceId = picked?.key === key ? picked.id : read(key);
   const device: Device | undefined = devices.find(item => item.id === deviceId) ?? devices[0];
 
   function selectDevice(id: string) {
-    setDeviceId(id);
+    setPicked({ key, id });
     try { sessionStorage.setItem(key, id); } catch { /* 저장소를 못 쓰면 이 화면을 보는 동안만 유지한다. */ }
   }
   return [device, selectDevice] as const;

@@ -30,7 +30,7 @@ export function DeviceStatusBanners() {
               <span>
                 {formatRecent(outage.startedAt)} {disconnectedText(device)} · 이 장비에서 포장되는 약포지는 지금 검수되지 않습니다.
                 {lastOk && <> 마지막 성공 {lastOk.sequenceNo} ({formatRecent(lastOk.capturedAt)} 촬영).</>}
-                {devices.some(item => item.id !== device.id && item.connection !== 'offline') && ' 다른 장비는 계속 검수합니다.'}
+                {devices.some(item => item.id !== device.id && item.connection === 'online') && ' 다른 장비는 계속 검수합니다.'}
               </span>
             </div>
           );

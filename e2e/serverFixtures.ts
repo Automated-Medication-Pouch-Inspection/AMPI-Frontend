@@ -161,6 +161,9 @@ export class FakeFeed {
   }
 }
 
+/** 흉내 낸 계정. 두 번째는 다른 사람이 로그인하는 경우에 쓴다. */
+const accounts: Record<string, { id: string; name: string }> = { 'tester@example.com': { id: 'u-1', name: '시험약사' }, 'second@example.com': { id: 'u-2', name: '둘째약사' } };
+
 interface Options { pharmacies?: typeof ph1[]; role?: string }
 interface Call { method: string; path: string; search: string; body: unknown; contentType: string | null }
 
@@ -168,6 +171,8 @@ interface Call { method: string; path: string; search: string; body: unknown; co
 export async function fakeServer(page: Page | BrowserContext, { pharmacies = [ph1], role = 'manager' }: Options = {}) {
   const server = {
     signedIn: false,
+    /** 지금 로그인한 사람 */
+    email: 'tester@example.com',
     selected: null as string | null,
     calls: [] as Call[],
     override: {} as Record<string, ((route: Route) => Promise<void>) | undefined>,
@@ -179,7 +184,7 @@ export async function fakeServer(page: Page | BrowserContext, { pharmacies = [ph
   };
   const session = () => {
     const pharmacy = pharmacies.find(item => item.id === server.selected) ?? null;
-    return { user: { id: 'u-1', name: '시험약사', email: 'tester@example.com', role: pharmacy ? role : 'pharmacist' }, pharmacies, pharmacy };
+    return { user: { ...accounts[server.email], email: server.email, role: pharmacy ? role : 'pharmacist' }, pharmacies, pharmacy };
   };
   await page.route('**/api/v1/**', async route => {
     const request = route.request();
@@ -215,6 +220,7 @@ export async function fakeServer(page: Page | BrowserContext, { pharmacies = [ph
     switch (key) {
       case 'POST /api/v1/auth/session':
         server.signedIn = true;
+        server.email = request.postDataJSON().email;
         server.selected = pharmacies.length === 1 ? pharmacies[0].id : null;
         return route.fulfill({ json: session() });
       case 'GET /api/v1/auth/session':

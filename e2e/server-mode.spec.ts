@@ -196,8 +196,8 @@ test.describe('탭 두 개가 로그인을 함께 쓸 때', () => {
     await expect(pharmacyName(other)).toHaveText(pharmacies[0].name);
     return { server, other };
   }
-  async function signInAgain(tab: Page) {
-    await tab.getByLabel('이메일').fill('tester@example.com');
+  async function signInAgain(tab: Page, email = 'tester@example.com') {
+    await tab.getByLabel('이메일').fill(email);
     await tab.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
     await tab.getByRole('button', { name: '로그인', exact: true }).click();
     await expect(pharmacyName(tab)).toBeVisible();
@@ -250,6 +250,48 @@ test.describe('탭 두 개가 로그인을 함께 쓸 때', () => {
     await expect(other.getByTestId('login-reason')).toContainText('로그인이 만료됐습니다');
     await other.waitForTimeout(300);
     expect(server.signedIn).toBe(true);
+  });
+
+  /** 로그인 화면을 열어 둔 탭(other)과 로그인한 탭(page) */
+  async function openWithLoginTab(page: Page) {
+    await page.clock.install();
+    const server = await fakeServer(page.context());
+    const other = await page.context().newPage();
+    await other.goto('/login');
+    await expect(other.getByLabel('이메일')).toBeVisible();
+    await signIn(page);
+    await expect(pharmacyName(page)).toBeVisible();
+    return { server, other };
+  }
+
+  for (const [name, readable] of [
+    ['다른 탭에서 다른 사람이 로그인하면, 열려 있던 탭은 만료로 알리고 그 로그인을 끝내지 않는다', true],
+    ['다른 탭에서 로그인한 사람을 확인하지 못하면, 열려 있던 탭을 이어 쓰지 않는다', false],
+  ] as const) {
+    test(name, async ({ page }) => {
+      const { server, other } = await openWithLoginTab(page);
+      if (!readable) server.override['GET /api/v1/auth/session'] = route => route.abort();
+      await signInAgain(other, 'second@example.com');
+      await expect(page.getByTestId('session-expired')).toBeVisible();
+      await expect(page.getByTestId('feed-problem')).toContainText('로그인이 만료돼');
+      await expect(other.getByTestId('session-expired')).toHaveCount(0);
+      await page.getByRole('button', { name: '다시 로그인' }).click();
+      await expect(page.getByTestId('login-reason')).toContainText('로그인이 만료됐습니다');
+      await page.waitForTimeout(300);
+      expect(server.signedIn).toBe(true);
+    });
+  }
+
+  test('다른 탭에서 같은 사람이 다시 로그인하면, 열려 있던 탭을 그대로 쓴다', async ({ page }) => {
+    const { server, other } = await openWithLoginTab(page);
+    const asked = () => server.calls.filter(call => call.method === 'GET' && call.path === '/api/v1/auth/session').length;
+    const before = asked();
+    await signInAgain(other);
+    await expect.poll(asked).toBeGreaterThan(before);
+    await page.clock.fastForward(3_000);
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('session-expired')).toHaveCount(0);
+    await expect(pharmacyName(page)).toBeVisible();
   });
 
   test('로그아웃하지 못한 탭은 다른 탭에서 새로 로그인하면 다시 시도하지 않는다', async ({ page }) => {
