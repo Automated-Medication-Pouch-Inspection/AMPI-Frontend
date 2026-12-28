@@ -53,6 +53,8 @@ export const getFeed = () => state;
 export const getFeedCursor = () => cursor;
 export const getNextUnconfirmedId = () => nextUnconfirmedId;
 export const getCountedDay = () => countedDay;
+/** 화면에 있는 가장 오래된 미확인의 촬영 시각 */
+export const getOldestUnconfirmedAt = () => oldest(state.inspections.filter(isUnconfirmed));
 
 /** 약국이 바뀌거나 로그아웃하면 모두 비운다. */
 export function resetFeed() {

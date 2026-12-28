@@ -93,7 +93,7 @@ export function HistoryPage() {
         {result && result.total > 0 && (
           <>
             {mobile ? (
-              <HistoryCards items={result.items} currentUrl={currentUrl} />
+              <HistoryCards items={result.items} currentUrl={currentUrl} loading={loading} />
             ) : (
               <HistoryTable items={result.items} currentUrl={currentUrl} loading={loading} />
             )}

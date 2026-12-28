@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { serverMode } from '../../../lib/api/mode';
-import { login, logout } from '../api';
+import { login, logout, signedInSinceLogout } from '../api';
 import { landingPath, loginErrorMessage, signOutMessage, validateLogin, type AuthField as FieldName, type AuthFieldError } from '../authRules';
 import { FormField } from '../../../components/form/FormField';
 import { PasswordInput } from '../../../components/form/PasswordInput';
@@ -75,7 +75,8 @@ export function LoginPage() {
     if (retryingLogout || pending) return;
     setRetryingLogout(true);
     try {
-      await logout();
+      // 잠든 탭에는 새 로그인 소식이 늦게 올 수 있어, 보내기 직전에 한 번 더 본다.
+      if (!signedInSinceLogout()) await logout();
       setLogoutFailed(false);
       if (byButton) focus('email');
     } catch {

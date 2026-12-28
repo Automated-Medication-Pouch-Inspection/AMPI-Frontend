@@ -1,6 +1,6 @@
 import { ApiError, request } from '../../lib/api/client';
-import { toFeedCounts, toFeedPage, toFeedSnapshot, toUnconfirmedPage } from './feedResponse';
-import { addUnconfirmedPage, applyCounts, applyEvents, applySnapshot, getCountedDay, getFeed, getFeedCursor, getNextUnconfirmedId, markFeedProblem, markFeedSynced, type FeedProblem, type NewUnconfirmed } from './feedStore';
+import { toFeedCounts, toFeedPage, toFeedSnapshot, toUnconfirmedPage, type UnconfirmedPage } from './feedResponse';
+import { addUnconfirmedPage, applyCounts, applyEvents, applySnapshot, getCountedDay, getFeed, getFeedCursor, getNextUnconfirmedId, getOldestUnconfirmedAt, markFeedProblem, markFeedSynced, type FeedProblem, type NewUnconfirmed } from './feedStore';
 
 // 실시간 검수를 서버에 묻는 일. 스냅샷(지금 상태 전체)을 한 번 받고, 그 뒤로는 바뀐 것(이벤트)만 이어서 묻는다.
 // 끊겼다가 돌아와도 마지막으로 반영한 순번부터 이어 받으므로 그사이의 변경이 빠지지 않는다.
@@ -58,15 +58,35 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   async function get<T>(path: string, convert: (body: unknown) => T): Promise<T> {
-    const body = await request(`${base}/${path}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
-    signal.throwIfAborted();
+    const body = await request(`${base}/${path}`, { signal, timeoutMs: TIMEOUT_MS });
+    if (signal.aborted) throw new ApiError('network', null);
     return convert(body);
   }
 
   function notify(added: NewUnconfirmed[]) { if (added.length) onUnconfirmed(added); }
 
+  /**
+   * 스냅샷에는 미확인의 첫 페이지만 온다. 보고 있던 목록이 줄어들지 않게, 화면에 있던 가장 오래된 미확인까지 이어서 받는다.
+   * 이미 판정된 건이 남지 않도록 가진 값을 쓰지 않고 새로 받는다. 받지 못하면 받은 만큼만 보인다. 새 이상을 알리는 일을 막지 않는다.
+   */
+  async function refillUnconfirmed(unconfirmed: UnconfirmedPage) {
+    const shownSince = getOldestUnconfirmedAt();
+    if (shownSince === null) return;
+    try {
+      while (unconfirmed.nextAfterId !== null && unconfirmed.items[unconfirmed.items.length - 1].capturedAt > shownSince) {
+        const page = await get(`unconfirmed?limit=${PAGE_SIZE}&afterId=${encodeURIComponent(unconfirmed.nextAfterId)}`, toUnconfirmedPage);
+        if (!page.items.length) return;
+        unconfirmed.items.push(...page.items);
+        unconfirmed.nextAfterId = page.nextAfterId;
+      }
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+  }
+
   async function takeSnapshot() {
     const snapshot = await get(`snapshot?limit=${PAGE_SIZE}`, toFeedSnapshot);
+    await refillUnconfirmed(snapshot.unconfirmed);
     needsSnapshot = countsChanged = false;
     countsAskedAt = Date.now();
     notify(applySnapshot(snapshot, PAGE_SIZE));

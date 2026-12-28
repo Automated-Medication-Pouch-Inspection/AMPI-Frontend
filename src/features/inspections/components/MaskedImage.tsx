@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { Button } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { serverMode } from '../../../lib/api/mode';
 import { formatRecent } from '../../../utils/formatDate';
 import { isMaskingBlocked } from '../masking';
 import type { Device, Inspection } from '../types';
+import { useLiveData } from '../useInspectionStore';
 
 interface Props {
   item: Inspection;
@@ -33,9 +35,31 @@ export function MaskedImage({ item, device, size = 'large', pastRecord = false }
 /** 서버는 장비 연결이나 마스킹이 정상이 아니게 되면 이미지 요청을 거절한다. 깨진 그림 대신 이유를 적는다. */
 function CaptureImage({ url, item, size }: { url: string; item: Inspection; size: 'large' | 'small' }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <div className={`image-placeholder ${size}`} data-testid="image-failed">이미지를 불러오지 못했습니다<small>{item.deviceName} · {formatRecent(item.capturedAt)} 촬영</small></div>;
+  const imageRef = useRef<HTMLImageElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const byButton = useRef(false);
+  // 누른 버튼이 사라지거나 다시 나타날 때 키보드 위치를 잃지 않게 한다. 그사이 다른 곳으로 옮겼으면 두고 본다.
+  useEffect(() => {
+    if (!byButton.current || document.activeElement !== document.body) return;
+    const target = failed ? buttonRef.current : imageRef.current;
+    if (target instanceof HTMLImageElement) target.tabIndex = -1;
+    target?.focus();
+  }, [failed]);
+
+  if (failed) {
+    return (
+      <div className={`image-placeholder ${size}`} data-testid="image-failed">
+        이미지를 불러오지 못했습니다
+        <small>{item.deviceName} · {formatRecent(item.capturedAt)} 촬영</small>
+        <RetryOnReconnect onRetry={() => setFailed(false)} />
+        {/* 확대한 이미지 위에서는 끌기가 누르기를 가로채므로 막는다(ImageViewer). */}
+        <Button ref={buttonRef} onPointerDown={event => event.stopPropagation()} onClick={() => { byButton.current = true; setFailed(false); }}>사진 다시 시도</Button>
+      </div>
+    );
+  }
   return (
     <img
+      ref={imageRef}
       className={`capture-image ${size}`}
       src={url}
       width={640}
@@ -45,4 +69,15 @@ function CaptureImage({ url, item, size }: { url: string; item: Inspection; size
       onError={() => setFailed(true)}
     />
   );
+}
+
+/** 실시간 연결이 끊겼다 돌아오면 한 번 다시 시도한다. 사진을 받지 못한 동안에만 그린다. */
+function RetryOnReconnect({ onRetry }: { onRetry: () => void }) {
+  const { link } = useLiveData().realtime;
+  const wasCut = useRef(false);
+  useEffect(() => {
+    if (link === 'reconnecting') wasCut.current = true;
+    else if (wasCut.current) onRetry();
+  }, [link, onRetry]);
+  return null;
 }

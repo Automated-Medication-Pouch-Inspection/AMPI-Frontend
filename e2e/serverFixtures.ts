@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 
 // 서버 모드 검사가 함께 쓰는 흉내 낸 백엔드. 형식은 AMPI-Backend의 app/schemas/auth.py·inspection_feed.py 기준(0b1938a).
 // 실제 서버로 확인한 결과를 대신하지 않는다.
@@ -116,8 +116,8 @@ export class FakeFeed {
 interface Options { pharmacies?: typeof ph1[]; role?: string }
 interface Call { method: string; path: string; search: string; body: unknown; contentType: string | null }
 
-/** 흉내 낸 백엔드. 로그인 상태는 여기서 들고 있어 새로고침해도 남는다(쿠키 역할). override로 응답을 바꾼다. */
-export async function fakeServer(page: Page, { pharmacies = [ph1], role = 'manager' }: Options = {}) {
+/** 흉내 낸 백엔드. 로그인 상태는 여기서 들고 있어 새로고침해도 남는다(쿠키 역할). override로 응답을 바꾼다. context를 넘기면 여러 탭이 로그인을 함께 쓴다. */
+export async function fakeServer(page: Page | BrowserContext, { pharmacies = [ph1], role = 'manager' }: Options = {}) {
   const server = {
     signedIn: false,
     selected: null as string | null,

@@ -62,14 +62,34 @@ export function checkAuthError(error: unknown): never {
   throw error;
 }
 
-/** 응답 본문의 형식은 여기서 확인하지 않는다. unknown으로 받아 기능별 api.ts가 확인한다. */
-export async function request(path: string, options: RequestInit = {}): Promise<unknown> {
+interface RequestOptions extends RequestInit {
+  /** 이 시간 안에 답이 끝나지 않으면 network 오류로 끝낸다. */
+  timeoutMs?: number;
+}
+
+/**
+ * 응답 본문의 형식은 여기서 확인하지 않는다. unknown으로 받아 기능별 api.ts가 확인한다.
+ * 부르는 쪽의 취소와 제한 시간을 AbortController로 합친다. AbortSignal.any·timeout은 없는 브라우저가 있다(Safari 17.4·Chrome 116 미만).
+ */
+export async function request(path: string, { timeoutMs = REQUEST_TIMEOUT_MS, ...options }: RequestOptions = {}): Promise<unknown> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, timeoutMs);
+  if (options.signal?.aborted) abort();
+  options.signal?.addEventListener('abort', abort);
+  try {
+    return await send(path, options, controller.signal);
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', abort);
+  }
+}
+
+/** signal: 부르는 쪽의 취소와 제한 시간을 합친 것. options.signal은 부르는 쪽이 그만뒀는지 볼 때만 쓴다. */
+async function send(path: string, options: RequestInit, signal: AbortSignal): Promise<unknown> {
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   if (options.body !== undefined && options.body !== null) headers.set('Content-Type', 'application/json');
-  // 부르는 쪽이 신호를 넘겨도 최대 대기 시간은 항상 적용한다.
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   let response: Response;
   try {
     response = await fetch(`${baseUrl}/${path.replace(/^\//, '')}`, { ...options, headers, signal });
@@ -86,7 +106,7 @@ export async function request(path: string, options: RequestInit = {}): Promise<
   // 204(로그아웃)는 본문이 없다.
   if (response.status === 204) return undefined;
   // 주소 연결이 빠지면 API 대신 화면 HTML이 200으로 온다. 성공으로 다루지 않는다.
-  return response.json().catch(() => {
+  return await response.json().catch(() => {
     // 본문을 받는 도중 끊기거나 시간이 지난 것은 형식 문제가 아니다.
     throw new ApiError(signal.aborted ? 'network' : 'invalid-response', signal.aborted ? null : response.status, requestId);
   });

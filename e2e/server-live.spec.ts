@@ -456,6 +456,109 @@ test('미확인이 많으면 최신부터 보이고, 이전 미확인을 이어�
   expect(await sounds(page)).toBe(0);
 });
 
+/** 최근 촬영 100건에 들지 않는 옛 미확인 45건. 처음에는 20건만 보인다. */
+function manyUnconfirmed({ feeds }: FakeServer) {
+  for (let i = 0; i < 45; i++) feeds[ph1.id].pouch('anomaly', { quiet: true });
+  for (let i = 0; i < 100; i++) feeds[ph1.id].pouch('match', { quiet: true });
+}
+
+/** 장비 마스킹이 잠시 막혔다 풀리면 스냅샷을 다시 받는다. */
+async function resnapshot(page: Page, server: FakeServer) {
+  const before = server.feedCalls('snapshot').length;
+  feedOf(server).setMasking(0, 'failed');
+  feedOf(server).setMasking(0, 'ok');
+  await poll(page, server);
+  await expect.poll(() => server.feedCalls('snapshot').length).toBe(before + 1);
+}
+
+test('스냅샷을 다시 받아도, 더 불러온 이전 미확인이 목록에 남고 알리지 않는다', async ({ page }) => {
+  const server = await open(page, manyUnconfirmed);
+  const rows = page.locator('.review-row');
+  await page.getByRole('button', { name: '이전 미확인 더 보기' }).click();
+  await expect(rows).toHaveCount(45);
+  const feed = feedOf(server);
+  // 그사이 판정된 건은 되살아나지 않는다.
+  feed.items[0].judgment = { decision: 'error', errorType: 'missing', memo: '', actionDone: true, judgedBy: '다른약사', judgedAt: NOW };
+  await resnapshot(page, server);
+  await poll(page, server);
+  await expect(rows).toHaveCount(44);
+  await expect(popup(page)).toHaveCount(0);
+});
+
+test('이전 미확인을 다시 받지 못해도, 실시간 갱신은 멈추지 않는다', async ({ page }) => {
+  const server = await open(page, manyUnconfirmed);
+  await page.getByRole('button', { name: '이전 미확인 더 보기' }).click();
+  await expect(page.locator('.review-row')).toHaveCount(45);
+  server.feedOverride.unconfirmed = route => fail(route, 404, 'unconfirmed_cursor_not_found');
+  await resnapshot(page, server);
+  feedOf(server).pouch('anomaly');
+  await poll(page, server);
+  await expect(popup(page)).toContainText('#0146');
+  await expect(problem(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '이전 미확인 더 보기' })).toBeVisible();
+});
+
+const imageLoaded = (page: Page) => page.locator('.capture-image').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0);
+
+/** 사진 요청만 실패해 안내가 뜬 화면까지 간다. */
+async function openWithFailedImage(page: Page) {
+  const key = `GET /api/v1/pharmacies/${ph1.id}/inspections/${ph1.id}-pouch-1/images/top`;
+  const server = await open(page, server => {
+    feedOf(server).pouch('match', { quiet: true });
+    server.override[key] = readFailed;
+  });
+  await expect(page.getByTestId('image-failed')).toBeVisible();
+  return { server, restore: () => { delete server.override[key]; } };
+}
+
+test('사진을 받지 못하면 다시 시도할 수 있고, 키보드 위치를 잃지 않는다', async ({ page }) => {
+  const { restore } = await openWithFailedImage(page);
+  const retry = page.getByRole('button', { name: '사진 다시 시도' });
+  await retry.press('Enter');
+  await expect(retry).toBeFocused();
+  restore();
+  await retry.press('Enter');
+  await expect.poll(() => imageLoaded(page)).toBe(true);
+  await expect(page.locator('.capture-image')).toBeFocused();
+});
+
+test('사진을 받지 못한 뒤 연결이 돌아오면 스스로 다시 받는다', async ({ page }) => {
+  const { server, restore } = await openWithFailedImage(page);
+  server.feedOverride.events = readFailed;
+  await poll(page, server);
+  await expect(problem(page)).toBeVisible();
+  restore();
+  delete server.feedOverride.events;
+  await poll(page, server);
+  await expect(problem(page)).toHaveCount(0);
+  await expect.poll(() => imageLoaded(page)).toBe(true);
+});
+
+test('AbortSignal.any와 timeout이 없는 브라우저에서도 실시간 검수가 열리고 로그아웃된다', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(AbortSignal, 'any');
+    Reflect.deleteProperty(AbortSignal, 'timeout');
+  });
+  const server = await open(page, ({ feeds }) => { feeds[ph1.id].pouch('anomaly', { quiet: true }); });
+  await expectUnconfirmed(page, 1);
+  await expect(problem(page)).toHaveCount(0);
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: '로그아웃' }).click();
+  await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
+  await expect.poll(() => server.signedIn).toBe(false);
+  await expect(page.getByTestId('logout-failed')).toHaveCount(0);
+});
+
+test('서버가 답하지 않으면 10초 뒤 끊긴 것으로 알린다', async ({ page }) => {
+  const server = await open(page);
+  await expectUnconfirmed(page, 0);
+  server.feedOverride.events = () => new Promise(() => {});
+  await poll(page, server);
+  await expect(problem(page)).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await expect(problem(page)).toBeVisible();
+});
+
 test('자정이 지나면 오늘 건수를 다시 받는다', async ({ page }) => {
   const server = await open(page, ({ feeds }) => { feeds[ph1.id].pouch('match', { quiet: true }); }, [ph1], `${TODAY}T14:59:00Z`); // 한국 시간 23시 59분
   await expect(page.getByTestId('summary-today')).toHaveText('1');
