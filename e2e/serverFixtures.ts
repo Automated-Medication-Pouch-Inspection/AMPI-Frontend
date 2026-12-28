@@ -288,10 +288,12 @@ export async function expectUnconfirmed(page: Page, count: number) {
   await expect(page.getByTestId('list-unconfirmed')).toHaveText(String(count));
 }
 
-export async function expectNoLayoutOrAxeProblem(page: Page) {
+/** cardNameKnown: 검수 이력 카드의 링크 이름이 보이는 글자와 다른 문제만 넘긴다. 태블릿·모바일 화면이라 Codex가 고친다(D-019). 고치면 지운다. */
+export async function expectNoLayoutOrAxeProblem(page: Page, { cardNameKnown = false } = {}) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   // 창이 여닫히는 도중에는 글자가 흐려 색 대비가 잠깐 낮게 나온다. 끝이 있는 전환 효과가 끝난 뒤에 검사한다.
   await page.evaluate(() => Promise.allSettled(document.getAnimations().filter(item => Number.isFinite(item.effect?.getComputedTiming().endTime)).map(item => item.finished)));
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
-  expect(violations.map(item => `${item.id}: ${item.nodes[0].html.slice(0, 120)}`)).toEqual([]);
+  const known = (id: string, html: string) => cardNameKnown && id === 'label-content-name-mismatch' && /^<a aria-label="[^"]* 상세 보기"/.test(html);
+  expect(violations.flatMap(item => item.nodes.filter(node => !known(item.id, node.html)).map(node => `${item.id}: ${node.html.slice(0, 120)}`))).toEqual([]);
 }

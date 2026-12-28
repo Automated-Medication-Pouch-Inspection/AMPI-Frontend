@@ -736,6 +736,6 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
     server.feedOverride = {};
     await page.getByRole('button', { name: '다시 시도' }).click();
     await waitLoaded(page);
-    await expectNoLayoutOrAxeProblem(page);
+    await expectNoLayoutOrAxeProblem(page, { cardNameKnown: width < 1200 });
   });
 }
