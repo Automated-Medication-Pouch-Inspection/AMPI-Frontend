@@ -20,8 +20,22 @@ let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 function set(next: AuthState) { state = next; listeners.forEach(listener => listener()); }
-export const subscribeAuth = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-export const getAuthState = () => state;
+const subscribeAuth = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+const getAuthState = () => state;
+
+/** 지금 고른 약국. 로그인하지 않았거나 아직 고르지 않았으면 null */
+export const currentPharmacy = () => state.status === 'authenticated' ? state.session.pharmacy : null;
+
+/** 약국이 바뀌거나 로그아웃하면 부른다. 화면이 다시 그려지기 전이라, 이전 약국의 데이터와 요청을 먼저 버릴 수 있다. */
+export function onPharmacyChange(listener: () => void) {
+  let known = currentPharmacy()?.id;
+  subscribeAuth(() => {
+    const next = currentPharmacy()?.id;
+    if (next === known) return;
+    known = next;
+    listener();
+  });
+}
 
 /** 앱을 열 때 한 번 서버에 세션을 묻는다. 실패하면 다시 시도할 수 있다. */
 export function loadSession(force = false) {
