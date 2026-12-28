@@ -63,6 +63,9 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
     return convert(body);
   }
 
+  const getOlderUnconfirmed = (afterId: string, limit: number) =>
+    get(`unconfirmed?limit=${limit}&afterId=${encodeURIComponent(afterId)}`, body => toUnconfirmedPage(body, afterId));
+
   function notify(added: NewUnconfirmed[]) { if (added.length) onUnconfirmed(added); }
 
   /**
@@ -74,7 +77,7 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
     if (shownSince === null) return;
     try {
       while (unconfirmed.nextAfterId !== null && unconfirmed.items[unconfirmed.items.length - 1].capturedAt > shownSince) {
-        const page = await get(`unconfirmed?limit=${PAGE_SIZE}&afterId=${encodeURIComponent(unconfirmed.nextAfterId)}`, toUnconfirmedPage);
+        const page = await getOlderUnconfirmed(unconfirmed.nextAfterId, PAGE_SIZE);
         if (!page.items.length) return;
         unconfirmed.items.push(...page.items);
         unconfirmed.nextAfterId = page.nextAfterId;
@@ -152,7 +155,7 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
     for (let added = 0; !added;) {
       const afterId = getNextUnconfirmedId();
       if (afterId === null) return;
-      const page = await get(`unconfirmed?limit=50&afterId=${encodeURIComponent(afterId)}`, toUnconfirmedPage);
+      const page = await getOlderUnconfirmed(afterId, 50);
       // 받는 동안 스냅샷이 목록을 새로 채웠으면 이 페이지는 이어지지 않는다.
       if (getNextUnconfirmedId() !== afterId) return;
       added = addUnconfirmedPage(page);

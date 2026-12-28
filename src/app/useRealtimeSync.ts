@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { showNotice } from '../components/ui/noticeStore';
 import { clearAlerts, pushAlert } from '../features/alerts/alertStore';
 import { fetchSession } from '../features/auth/api';
-import { getAuthState, markExpired, setSession, subscribeAuth, useSession } from '../features/auth/sessionStore';
+import { getAuthState, isMine, markExpired, setSession, subscribeAuth, useAuth } from '../features/auth/sessionStore';
 import { connectFeed } from '../features/inspections/feedPolling';
-import { resetFeed } from '../features/inspections/feedStore';
+import { markFeedProblem, resetFeed } from '../features/inspections/feedStore';
 import { connectRealtime, receiveRealtimeEvent, setRealtimeLink } from '../features/inspections/realtime';
 import { serverMode } from '../lib/api/mode';
 
@@ -31,7 +31,7 @@ if (serverMode) {
 async function recheckPharmacy(signal: AbortSignal) {
   const session = await fetchSession();
   if (signal.aborted) return;
-  if (!session) { markExpired(); return; }
+  if (!isMine(session)) { markExpired(); return; }
   const before = currentPharmacy()?.id;
   setSession(session);
   if (session.pharmacy && session.pharmacy.id !== before) {
@@ -40,9 +40,11 @@ async function recheckPharmacy(signal: AbortSignal) {
 }
 
 export function useRealtimeSync() {
-  const pharmacyId = useSession()?.pharmacy?.id;
-  // 가상 데이터는 약국과 상관없이 같다.
-  const target = serverMode ? pharmacyId : undefined;
+  const auth = useAuth();
+  // 가상 데이터는 약국·로그인과 상관없이 같다.
+  const login = serverMode && auth.status === 'authenticated' ? auth : null;
+  const target = login?.session.pharmacy?.id;
+  const expired = login?.expired;
   useEffect(() => {
     if (!serverMode) {
       return connectRealtime({
@@ -54,9 +56,11 @@ export function useRealtimeSync() {
       });
     }
     if (!target) return;
+    // 다른 탭에서 다른 사람이 로그인해 만료됐으면 서버는 그 사람의 로그인으로 계속 답한다. 여기서 멈춘다.
+    if (expired) { markFeedProblem('expired'); return; }
     return connectFeed(target, {
       onUnconfirmed: added => added.forEach(({ id, late }) => pushAlert(id, { late })),
       onAccessLost: recheckPharmacy,
     });
-  }, [target]);
+  }, [target, expired]);
 }
