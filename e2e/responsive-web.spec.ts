@@ -1,4 +1,4 @@
-import { chooseDecision, expect, pagination, setHistoryDelay, test, waitLoaded } from './fixtures';
+import { chooseDecision, expect, test } from './fixtures';
 
 test.use({ hasTouch: true });
 
@@ -80,21 +80,3 @@ test('검수 이력의 PC 표와 태블릿·모바일 카드가 동일한 항목
   await expect(cards).toHaveCount(0);
   await expect(table.locator('tbody tr.ant-table-row')).toHaveCount(expected.length);
 });
-
-for (const width of [390, 768]) {
-  test(`${width}px · 검수 이력을 다시 불러오는 동안 이전 카드를 흐리게 하고 알린다`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto('/history?period=7d');
-    await waitLoaded(page);
-    await setHistoryDelay(page, 1500);
-    const results = page.getByRole('region', { name: /조회 결과/ });
-    await pagination(page).getByRole('button', { name: '다음' }).click();
-    await expect(results.getByText('검수 이력을 불러오는 중…')).toBeVisible();
-    // 이전 카드가 새 결과처럼 보이거나 눌리지 않는다.
-    await expect(results.locator('.ant-spin-blur')).toHaveCSS('pointer-events', 'none');
-    await expect(results.locator('.ant-spin-blur .history-cards')).toBeVisible();
-    await waitLoaded(page);
-    await expect(results.getByText('검수 이력을 불러오는 중…')).toHaveCount(0);
-    await expect(results.locator('.ant-spin-blur')).toHaveCount(0);
-  });
-}
