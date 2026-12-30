@@ -698,6 +698,39 @@ test('조회 결과가 바뀌는 순간에 상세 보기를 눌러도, 방금 �
   await expect(resultRows(page)).toHaveCount(5);
 });
 
+for (const [name, answer] of [
+  ['늦게 온 답', (route: Route) => route.fallback()],
+  ['실패한 답', (route: Route) => fail(route, 500, 'internal')],
+] as const) {
+  test(`뒤로 갔다가 결과가 오기 전에 앞으로 가면, 보던 결과가 그대로 있다: ${name}`, async ({ page }) => {
+    await openHistory(page);
+    await pick(page, 'filter-ai', '이상 가능성');
+    await page.getByRole('button', { name: '조회', exact: true }).click();
+    await expect(page).toHaveURL(/ai=suspected/);
+    await waitLoaded(page);
+    const wait = held(answer);
+    await page.route(/\/inspections\?/, wait.handler);
+    const late = page.waitForResponse(/\/inspections\?/);
+    await page.goBack();
+    await expect(page.locator('.history-loading')).toBeVisible();
+    if (name === '실패한 답') {
+      wait.release();
+      await expect(page.locator('.history-error')).toBeVisible();
+    }
+    await page.goForward();
+    const settled = async () => {
+      await waitLoaded(page);
+      await expect(resultRows(page)).toHaveCount(5);
+      await expect(page.locator('.history-error')).toHaveCount(0);
+    };
+    await settled();
+    wait.release();
+    await (await late).finished();
+    await page.evaluate(() => new Promise(resolve => { setTimeout(resolve, 100); }));
+    await settled();
+  });
+}
+
 test('마지막 쪽을 넘는 주소는 마지막 쪽으로 맞추고, 모르는 장비 조건은 장비를 받은 뒤에 지운다', async ({ page }) => {
   await openHistory(page);
   await page.goto('/history?page=99');
