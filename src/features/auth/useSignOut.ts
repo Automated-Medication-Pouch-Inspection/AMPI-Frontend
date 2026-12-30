@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
-import { logout } from './api';
+import { logout, signedInSinceLogout } from './api';
 import { clearSession, setLogoutFailed } from './sessionStore';
 import type { SignOutReason } from './types';
 
@@ -21,7 +21,8 @@ export function useSignOut() {
   return useCallback((reason: SignOutReason) => {
     const from = reason === 'idle' || reason === 'expired' ? `${location.pathname}${location.search}${location.hash}` : undefined;
     // 서버 응답을 기다리지 않는다. 실패해도 화면은 로그아웃 상태로 두고, 로그인 화면에서 알린다.
-    logout().catch(() => setLogoutFailed(true));
+    // 만료됐으면 끝낼 로그인이 없다. 보내면 그사이 다른 탭에서 새로 한 로그인이 끝난다.
+    if (reason !== 'expired') logout().catch(() => setLogoutFailed(!signedInSinceLogout()));
     clearSession({ reason, from });
   }, [location]);
 }

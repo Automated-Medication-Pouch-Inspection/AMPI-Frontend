@@ -54,9 +54,9 @@ const serverAuthScreens = (
 );
 const serverScreens = (
   <>
-    <Route path="live" element={<PendingPage title="실시간 검수" reason="not-connected" />} />
+    <Route path="live" element={<LiveMonitoringPage />} />
     <Route path="history" element={<PendingPage title="검수 이력" reason="not-connected" />} />
-    <Route path="inspections/:id" element={<PendingPage title="약포지 판정" reason="not-connected" />} />
+    <Route path="inspections/:id" element={<PendingPage title="약포지 판정" reason="judgment" />} />
     <Route path="devices/*" element={<PendingPage title="장비 상태" reason="not-connected" />} />
     <Route path="stats" element={<PendingPage title="통계" reason="preparing" />} />
     <Route path="accounts" element={<PendingPage title="계정 관리" reason="preparing" />} />

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
+import { serverMode } from '../../../lib/api/mode';
 import { selectPharmacy } from '../api';
 import { OPERATOR_HOME, pharmacyErrorMessage, safeReturnPath } from '../authRules';
 import { setSession, useSession } from '../sessionStore';
@@ -31,7 +32,8 @@ export function PharmacySelectPage() {
 
   async function choose(pharmacyId: string) {
     if (pendingId) return;
-    if (pharmacyId === session?.pharmacy?.id) { navigate(returnPath, { replace: true, state: returnState }); return; }
+    // 선택한 약국은 로그인에 저장돼 있어 다른 탭이 이미 바꿨을 수 있다. 서버 모드에서는 지금 약국을 눌러도 서버에 알린다.
+    if (!serverMode && pharmacyId === session?.pharmacy?.id) { navigate(returnPath, { replace: true, state: returnState }); return; }
     setPendingId(pharmacyId);
     setError(null);
     try {

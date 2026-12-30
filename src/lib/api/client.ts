@@ -4,9 +4,10 @@ const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, 
 
 /**
  * 화면이 원인별 문구를 고를 수 있도록 오류를 구분한다(계획 §4-3 저장 실패).
- * untrusted-origin: 서버가 허용하지 않은 웹 주소에서 요청했다. 같은 403이지만 계정이나 권한 문제가 아니다.
+ * - untrusted-origin: 서버가 허용하지 않은 웹 주소에서 요청했다. 같은 403이지만 계정이나 권한 문제가 아니다.
+ * - invalid-response: 서버가 성공이라고 답했지만 내용이 약속한 형식과 다르다(lib/api/parse.ts).
  */
-export type ApiErrorKind = 'network' | 'unauthorized' | 'forbidden' | 'untrusted-origin' | 'not-found' | 'conflict' | 'validation' | 'rate-limited' | 'server';
+export type ApiErrorKind = 'network' | 'unauthorized' | 'forbidden' | 'untrusted-origin' | 'not-found' | 'conflict' | 'validation' | 'rate-limited' | 'server' | 'invalid-response';
 
 /** 서버가 답하지 않을 때 기다리는 최대 시간. 지나면 network 오류로 끝나 화면이 다시 시도하게 한다. */
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -61,24 +62,52 @@ export function checkAuthError(error: unknown): never {
   throw error;
 }
 
-/** 응답 본문의 형식은 여기서 확인하지 않는다. unknown으로 받아 기능별 api.ts가 확인한다. */
-export async function request(path: string, options: RequestInit = {}): Promise<unknown> {
+interface RequestOptions extends RequestInit {
+  /** 이 시간 안에 답이 끝나지 않으면 network 오류로 끝낸다. */
+  timeoutMs?: number;
+}
+
+/**
+ * 응답 본문의 형식은 여기서 확인하지 않는다. unknown으로 받아 기능별 api.ts가 확인한다.
+ * 부르는 쪽의 취소와 제한 시간을 AbortController로 합친다. AbortSignal.any·timeout은 없는 브라우저가 있다(Safari 17.4·Chrome 116 미만).
+ */
+export async function request(path: string, { timeoutMs = REQUEST_TIMEOUT_MS, ...options }: RequestOptions = {}): Promise<unknown> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, timeoutMs);
+  if (options.signal?.aborted) abort();
+  options.signal?.addEventListener('abort', abort);
+  try {
+    return await send(path, options, controller.signal);
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', abort);
+  }
+}
+
+/** signal: 부르는 쪽의 취소와 제한 시간을 합친 것. options.signal은 부르는 쪽이 그만뒀는지 볼 때만 쓴다. */
+async function send(path: string, options: RequestInit, signal: AbortSignal): Promise<unknown> {
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   if (options.body !== undefined && options.body !== null) headers.set('Content-Type', 'application/json');
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/${path.replace(/^\//, '')}`, { ...options, headers, signal: options.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    response = await fetch(`${baseUrl}/${path.replace(/^\//, '')}`, { ...options, headers, signal });
   } catch {
     throw new ApiError('network', null);
   }
   const requestId = response.headers.get('x-request-id') ?? undefined;
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
+    // 이미 그만둔 요청(약국 변경·로그아웃)의 401이 새 로그인을 만료시키지 않게 한다.
+    if (options.signal?.aborted) throw new ApiError('network', null);
     checkAuthError(new ApiError(kindFrom(response.status, errorCode(body)), response.status, requestId, body));
   }
   // 204(로그아웃)는 본문이 없다.
   if (response.status === 204) return undefined;
   // 주소 연결이 빠지면 API 대신 화면 HTML이 200으로 온다. 성공으로 다루지 않는다.
-  return response.json().catch(() => { throw new ApiError('server', response.status, requestId); });
+  return await response.json().catch(() => {
+    // 본문을 받는 도중 끊기거나 시간이 지난 것은 형식 문제가 아니다.
+    throw new ApiError(signal.aborted ? 'network' : 'invalid-response', signal.aborted ? null : response.status, requestId);
+  });
 }

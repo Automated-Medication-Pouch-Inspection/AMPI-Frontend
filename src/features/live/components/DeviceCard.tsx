@@ -1,7 +1,7 @@
 import { StatusTag } from '../../../components/ui/StatusTag';
-import { formatTime } from '../../../utils/formatDate';
-import { componentLabels, componentStatusLabels, sessionStatusMessages } from '../../inspections/constants';
-import { componentOrder, deviceStatusTag, disconnectedText } from '../../inspections/deviceStatus';
+import { formatRecent } from '../../../utils/formatDate';
+import { componentLabels, componentStatusLabels } from '../../inspections/constants';
+import { componentOrder, deviceStatusTag, disconnectedText, sessionNote } from '../../inspections/deviceStatus';
 import type { Device, Inspection } from '../../inspections/types';
 
 interface Props {
@@ -20,14 +20,15 @@ export function DeviceCard({ device, latest, todayCount, selected, onSelect }: P
   const { session } = device;
   const status = deviceStatusTag(device);
   const countText = session.status === 'waiting-capture' ? '촬영 대기' : `오늘 ${todayCount}포 검수`;
-  const sessionNote = !offline && !connecting && session.status !== 'inspecting'
-    ? `${sessionStatusMessages[session.status]} · ${formatTime(session.since)}부터`
-    : null;
+  const note = !offline && !connecting && session.status !== 'inspecting' ? sessionNote(session) : null;
+  const pattern = session.status === 'pattern-missing' ? '미설정' : device.pattern;
+  // 서버가 주지 않는 값(조제 모드·세션 번호)은 빈칸이나 가상 값 대신 적지 않는다.
+  const facts = [pattern && `기준 패턴 ${pattern}`, session.sessionNo && `세션 ${session.sessionNo}`, countText].filter(Boolean).join(' · ');
 
   return (
     <button type="button" className={`device-card ${selected ? 'selected' : ''} ${offline ? 'offline' : ''}`} aria-pressed={selected} onClick={onSelect} data-testid={`device-card-${device.id}`}>
       <span className="device-card-title">
-        <strong>{device.name}</strong> · {device.mode}
+        <strong>{device.name}</strong>{device.mode && ` · ${device.mode}`}
       </span>
       <StatusTag tone={status.tone}>{status.label}</StatusTag>
       <span className="component-row" data-testid={`components-${device.id}`}>
@@ -37,17 +38,15 @@ export function DeviceCard({ device, latest, todayCount, selected, onSelect }: P
           </span>
         ))}
       </span>
-      <small>
-        기준 패턴 {session.status === 'pattern-missing' ? '미설정' : device.pattern} · 세션 {session.sessionNo} · {countText}
-      </small>
+      <small>{facts}</small>
       {offline && (
         <span className="device-alert">
-          {device.name} 검수가 중단됐습니다 · {device.offlineSince ? formatTime(device.offlineSince) : '—'} {disconnectedText(device)}
-          {latest && <> · 마지막 성공 {latest.sequenceNo} ({formatTime(latest.capturedAt)})</>}
+          {device.name} 검수가 중단됐습니다 · {device.offlineSince ? formatRecent(device.offlineSince) : '—'} {disconnectedText(device)}
+          {latest && <> · 마지막 성공 {latest.sequenceNo} ({formatRecent(latest.capturedAt)})</>}
         </span>
       )}
       {connecting && <span className="device-note">장비와 연결하는 중입니다 · 연결되기 전까지 검수 결과가 들어오지 않습니다</span>}
-      {sessionNote && <span className={`device-note ${session.status}`}>{sessionNote}</span>}
+      {note && <span className={`device-note ${session.status}`}>{note}</span>}
     </button>
   );
 }

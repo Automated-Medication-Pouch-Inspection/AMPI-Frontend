@@ -1,4 +1,4 @@
-import type { AiResult, ComponentStatus, Decision, DeviceComponent, ErrorType, HistoryPeriod, InspectionStatus, SessionStatus } from './types';
+import type { AiResult, ComponentStatus, Decision, DeviceComponent, ErrorType, HistoryPeriod, InspectionStatus, RecordedDecision, SessionStatus } from './types';
 
 // 화면 문구 기준(D-006). AI 결과를 최종 판정처럼 표현하지 않는다.
 export const aiResultLabels: Record<AiResult, string> = {
@@ -17,6 +17,9 @@ export const decisionLabels: Record<Decision, string> = {
   error: '실제 오류',
   'false-positive': 'AI 오검출',
 };
+
+/** 저장된 판정의 표시. 판정을 고르는 곳에는 decisionLabels를 쓴다. */
+export const recordedDecisionLabels: Record<RecordedDecision, string> = { ...decisionLabels, unverifiable: '확인 불가' };
 
 export const unconfirmedLabel = '미확인';
 
@@ -57,6 +60,7 @@ export const sessionStatusLabels: Record<SessionStatus, string> = {
   'pattern-missing': '판정 보류',
   unreadable: '판독 불가',
   paused: '일시정지',
+  idle: '촬영 대기',
 };
 
 /** 세션 상태 설명(Figma E-01 문구 기준). 0이나 빈 값을 정상처럼 보이지 않게 한다. */
@@ -66,4 +70,5 @@ export const sessionStatusMessages: Record<SessionStatus, string> = {
   'pattern-missing': '기준 패턴 확인이 필요합니다 · 개수 이상 판정을 하지 않습니다',
   unreadable: 'AI가 최근 약포지를 판독하지 못하고 있습니다 · 약사 확인이 필요합니다',
   paused: '현재 검수를 일시정지했습니다 · 이 구간은 판정하지 않습니다',
+  idle: '진행 중인 검수가 없습니다',
 };

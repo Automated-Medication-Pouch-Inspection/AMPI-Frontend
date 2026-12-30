@@ -2,6 +2,7 @@ import { ApiError, request } from '../../lib/api/client';
 import { serverMode } from '../../lib/api/mode';
 import * as mock from '../../mocks/mockAuth';
 import { toSession } from './sessionResponse';
+import { lastSignIn, shareSignIn } from './tabSync';
 import type { Credentials, Session } from './types';
 
 // 인증 API(S-01·S-01R·S-02). 화면·세션 저장소는 이 함수들만 쓴다.
@@ -16,6 +17,8 @@ const LOGOUT_TIMEOUT_MS = 10_000;
 
 /** 진행 중인 로그아웃. 끝나기 전에 다시 로그인하면 늦게 온 로그아웃 응답이 새 로그인 쿠키를 지울 수 있어 먼저 기다린다. */
 let pendingLogout: Promise<void> = Promise.resolve();
+/** 마지막으로 로그아웃을 요청할 때의 로그인 */
+let signInAtLogout: string | null = null;
 
 /** GET /auth/session. 로그인하지 않았으면 null(401을 null로 바꾼다). */
 export async function fetchSession(): Promise<Session | null> {
@@ -32,7 +35,9 @@ export async function fetchSession(): Promise<Session | null> {
 export async function login(credentials: Credentials): Promise<Session> {
   if (!serverMode) return mock.login(credentials);
   await pendingLogout.catch(() => undefined);
-  return toSession(await request('/auth/session', { method: 'POST', body: JSON.stringify(credentials) }));
+  const session = toSession(await request('/auth/session', { method: 'POST', body: JSON.stringify(credentials) }));
+  shareSignIn();
+  return session;
 }
 
 /**
@@ -41,13 +46,20 @@ export async function login(credentials: Credentials): Promise<Session> {
  */
 export function logout(): Promise<void> {
   if (!serverMode) return mock.logout();
-  pendingLogout = request('/auth/logout', { method: 'POST', keepalive: true, signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS) })
+  signInAtLogout = lastSignIn();
+  pendingLogout = request('/auth/logout', { method: 'POST', keepalive: true, timeoutMs: LOGOUT_TIMEOUT_MS })
     .then(() => undefined, (error: unknown) => {
       if (error instanceof ApiError && error.kind === 'unauthorized') return;
       throw error;
     });
   return pendingLogout;
 }
+
+/**
+ * 로그아웃을 요청한 뒤 다른 탭에서 새로 로그인했는지. 서버는 새로 로그인할 때 앞의 로그인을 끝내므로 로그아웃을 다시 보낼 필요가 없다.
+ * 다시 보내면 쿠키에 있는 새 로그인이 끝난다.
+ */
+export function signedInSinceLogout() { return lastSignIn() !== signInAtLogout; }
 
 /** PUT /auth/session/pharmacy. 소속이 아닌 약국이면 403. */
 export async function selectPharmacy(pharmacyId: string): Promise<Session> {

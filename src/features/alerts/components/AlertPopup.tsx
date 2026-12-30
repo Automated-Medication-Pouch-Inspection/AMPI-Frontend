@@ -2,11 +2,11 @@ import { Button } from 'antd';
 import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { requestLeave } from '../../../components/ui/leaveGuard';
-import { formatTime } from '../../../utils/formatDate';
+import { formatRecent } from '../../../utils/formatDate';
 import { countText, isUnconfirmed, resultLabel } from '../../inspections/inspectionRules';
 import { canShowImage } from '../../inspections/masking';
 import { MaskedImage } from '../../inspections/components/MaskedImage';
-import { findDevice, useInspectionStore } from '../../inspections/useInspectionStore';
+import { findDevice, useLiveData } from '../../inspections/useInspectionStore';
 import type { Inspection } from '../../inspections/types';
 import { clearAlerts, useAlerts } from '../alertStore';
 
@@ -19,7 +19,7 @@ import { clearAlerts, useAlerts } from '../alertStore';
  */
 export function AlertPopup() {
   const { pending, soundOn } = useAlerts();
-  const { inspections, devices } = useInspectionStore();
+  const { inspections, devices } = useLiveData();
   const navigate = useNavigate();
   const location = useLocation();
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -116,7 +116,7 @@ export function AlertPopup() {
                 ? <MaskedImage item={single} device={device} size="small" />
                 : <p className="alert-no-image" data-testid="alert-no-image">개인정보 보호를 위해 이미지를 표시하지 않습니다.</p>}
               <p className="alert-popup-detail">
-                <strong>{single.deviceName} · {single.sequenceNo}</strong> · {resultLabel(single)} · {countText(single)} · {formatTime(single.capturedAt)} 촬영
+                <strong>{single.deviceName} · {single.sequenceNo}</strong> · {resultLabel(single)} · {countText(single)} · {formatRecent(single.capturedAt)} 촬영
               </p>
             </div>
           ) : (

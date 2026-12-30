@@ -1,6 +1,7 @@
 import type { StatusTone } from '../../components/ui/StatusTag';
-import { componentLabels, componentStatusLabels, sessionStatusLabels } from './constants';
-import type { Device, DeviceComponent, MaskingStatus, SessionStatus } from './types';
+import { formatRecent } from '../../utils/formatDate';
+import { componentLabels, componentStatusLabels, sessionStatusLabels, sessionStatusMessages } from './constants';
+import type { Device, DeviceComponent, DeviceSession, MaskingStatus, SessionStatus } from './types';
 
 export type Tone = 'ok' | 'info' | 'warn' | 'danger';
 
@@ -12,6 +13,7 @@ const sessionTones: Record<SessionStatus, StatusTone> = {
   'pattern-missing': 'caution',
   unreadable: 'warn',
   paused: 'neutral',
+  idle: 'info',
 };
 
 /**
@@ -22,6 +24,16 @@ export function deviceStatusTag(device: Device): { tone: StatusTone; label: stri
   if (device.connection === 'offline') return { tone: 'danger', label: '검수 중단' };
   if (device.connection === 'connecting') return { tone: 'neutral', label: '연결 대기' };
   return { tone: sessionTones[device.session.status], label: sessionStatusLabels[device.session.status] };
+}
+
+/** 세션 상태 설명과 시작 시각. 예: "첫 약포지를 기다리고 있습니다 · 14:32:02부터" */
+export function sessionNote(session: DeviceSession) {
+  return `${sessionStatusMessages[session.status]}${sinceText(session)}`;
+}
+
+/** 세션 상태가 시작된 시각. 모르면 적지 않는다. */
+export function sinceText(session: DeviceSession) {
+  return session.since ? ` · ${formatRecent(session.since)}부터` : '';
 }
 
 /** 장비 마스킹 표시(V1-207·803). S-06과 S-10이 같은 기준을 쓴다. 알 수 없음도 차단으로 본다(fail closed, 계획 §3-3). */
@@ -48,6 +60,7 @@ export function disconnectedText(device: Device) {
  * 끊김(검수 중단) > 연결 대기 > 주의 > 세션 이상 순서.
  */
 export function summarizeDevices(devices: Device[]): { text: string; tone: Tone } {
+  if (!devices.length) return { text: '등록된 장비 없음', tone: 'info' };
   const online = devices.filter(device => device.connection === 'online').length;
   const head = `장비 ${online}/${devices.length} 연결`;
   const offline = devices.filter(device => device.connection === 'offline');

@@ -6,7 +6,7 @@ import type { Device, Inspection } from '../../inspections/types';
 import { fromLive } from '../liveSelectors';
 
 // 최근 약포지 판정(선택 장비, 최신 8건). 각 타일은 S-04 링크다.
-export function RecentTimeline({ device, items }: { device: Device; items: Inspection[] }) {
+export function RecentTimeline({ device, items, emptyText }: { device: Device; items: Inspection[]; emptyText: string }) {
   return (
     <section className="panel" aria-labelledby="timeline-title">
       <div className="panel-heading">
@@ -29,7 +29,7 @@ export function RecentTimeline({ device, items }: { device: Device; items: Inspe
           ))}
         </ol>
       ) : (
-        <p className="muted">첫 약포지를 기다리고 있습니다.</p>
+        <p className="muted">{emptyText}</p>
       )}
     </section>
   );

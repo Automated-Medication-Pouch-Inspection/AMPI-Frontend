@@ -140,7 +140,7 @@ export function DevMockPanel() {
               <label className="dev-row">
                 세션
                 <select aria-label={`${name} 세션`} value={device.session.status} onChange={event => setSessionStatus(id, event.target.value as SessionStatus)}>
-                  {(Object.keys(sessionStatusLabels) as SessionStatus[]).map(value => <option key={value} value={value}>{sessionStatusLabels[value]}</option>)}
+                  {(Object.keys(sessionStatusLabels) as SessionStatus[]).filter(value => value !== 'idle').map(value => <option key={value} value={value}>{sessionStatusLabels[value]}</option>)}
                 </select>
               </label>
               <Checkbox checked={device.masking === 'failed'} onChange={event => setDeviceMasking(id, event.target.checked ? 'failed' : 'ok')}>{name} 마스킹 실패</Checkbox>

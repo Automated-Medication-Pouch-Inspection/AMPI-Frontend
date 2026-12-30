@@ -4,9 +4,9 @@ import { Link, useParams } from 'react-router-dom';
 import { StatusTag } from '../../../components/ui/StatusTag';
 import { useApiData } from '../../../hooks/useApiData';
 import { usePageTitle } from '../../../hooks/usePageTitle';
-import { formatDate, formatDay, formatTime } from '../../../utils/formatDate';
+import { formatDate, formatDay } from '../../../utils/formatDate';
 import { componentLabels, componentStatusLabels, sessionStatusLabels } from '../../inspections/constants';
-import { componentOrder, deviceStatusTag, maskingView } from '../../inspections/deviceStatus';
+import { componentOrder, deviceStatusTag, maskingView, sinceText } from '../../inspections/deviceStatus';
 import type { Device } from '../../inspections/types';
 import { findDevice, selectDeviceTimeline, useInspectionStore } from '../../inspections/useInspectionStore';
 import { fetchDevice } from '../api';
@@ -101,7 +101,7 @@ function DeviceDetail({ device }: { device: Device }) {
             <dt>검수 세션</dt>
             <dd>
               {device.session.sessionNo} · {device.connection === 'online'
-                ? `${sessionStatusLabels[device.session.status]} · ${formatTime(device.session.since)}부터`
+                ? `${sessionStatusLabels[device.session.status]}${sinceText(device.session)}`
                 : '장비가 연결되지 않아 검수가 멈춰 있습니다'}
             </dd>
             <dt>기준 패턴</dt>

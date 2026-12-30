@@ -21,8 +21,8 @@ export default defineConfig({
   },
   projects: [
     // PC 우선(1440 폭). 태블릿·모바일은 화면이 준비되면 프로젝트를 추가한다.
-    { name: 'desktop', testIgnore: /server-mode\.spec\.ts/, use: desktop },
-    { name: 'server-mode', testMatch: /server-mode\.spec\.ts/, use: { ...desktop, baseURL: SERVER_MODE_URL } },
+    { name: 'desktop', testIgnore: /server-(mode|live)\.spec\.ts/, use: desktop },
+    { name: 'server-mode', testMatch: /server-(mode|live)\.spec\.ts/, use: { ...desktop, baseURL: SERVER_MODE_URL } },
   ],
   webServer: [
     {
