@@ -26,15 +26,18 @@ function HistoryScreen() {
   const live = useLiveData();
   const devices = live.counts && live.devices;
   const [params, setParams] = useSearchParams();
-  const applied = parseHistoryQuery(params, devices?.map(device => device.id));
+  const deviceIds = devices?.map(device => device.id);
+  const applied = parseHistoryQuery(params, deviceIds);
   const urlKey = queryKey(applied);
   const commit = useCallback((query: HistoryQuery, replace: boolean) => setParams(toSearchParams(query), { replace }), [setParams]);
   // 알 수 없는 값을 기본값으로 되돌렸으면 주소창도 정리된 조건으로 바꾼다(기록을 남기지 않는다).
   useEffect(() => {
     if (params.toString() !== urlKey) setParams(new URLSearchParams(urlKey), { replace: true });
   }, [params, urlKey, setParams]);
-  const { result, loading, error, run, retry } = useHistoryResults(urlKey, commit);
-  const currentUrl = `/history${urlKey ? `?${urlKey}` : ''}`;
+  const { result, shownKey, loading, error, run, retry } = useHistoryResults(urlKey, params.toString(), commit);
+  // 상세에서 돌아올 주소, 쪽 이동, 적용 조건은 URL이 아니라 표에 보이는 결과의 조건을 쓴다.
+  const shown = parseHistoryQuery(new URLSearchParams(shownKey), deviceIds);
+  const currentUrl = `/history${shownKey ? `?${shownKey}` : ''}`;
   const submit = (filters: HistoryFilters) => run({ ...filters, page: 1 });
   const headingRef = useRef<HTMLHeadingElement>(null);
   // 빈 결과의 초기화 버튼은 조회 후 사라지므로 포커스를 결과 제목으로 옮긴다.
@@ -64,7 +67,7 @@ function HistoryScreen() {
               {result ? <>조회 결과 <span className="num">{result.total.toLocaleString('ko-KR')}</span>건 · 최신순</> : '조회 결과'}
             </h2>
             <p className="muted small result-summary">
-              적용 조건: {describeFilters(applied, devices)}
+              적용 조건: {describeFilters(shown, devices)}
               {result && <> · <span className="num">{result.range.from === result.range.to ? result.range.from : `${result.range.from} ~ ${result.range.to}`}</span></>}
             </p>
           </div>
@@ -111,7 +114,7 @@ function HistoryScreen() {
               total={result.total}
               pageSize={result.pageSize}
               busy={loading}
-              onChange={page => run({ ...applied, page })}
+              onChange={page => run({ ...shown, page })}
             />
           </>
         )}

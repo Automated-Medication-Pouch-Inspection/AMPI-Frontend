@@ -1,5 +1,5 @@
 import { Alert, Button, Grid, Modal, Result, Skeleton } from 'antd';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { holdExit, requestExit } from '../../../components/ui/exitHold';
 import { setLeaveGuard } from '../../../components/ui/leaveGuard';
@@ -48,7 +48,7 @@ function JudgmentScreen({ id }: { id: string }) {
   const mobile = Grid.useBreakpoint().xl === false;
   const detail = useInspectionDetail(id);
   const storeItem = detail.status === 'ready' ? detail.item : undefined;
-  // 409 응답으로 받은 현재 판정. 실시간 이벤트가 아직 오지 않았어도 화면은 서버의 최신 판정을 보여 준다.
+  // 저장이나 409 응답으로 받은 현재 판정. 실시간 이벤트가 아직 오지 않았어도 화면은 서버의 최신 판정을 보여 준다.
   const [conflictItem, setConflictItem] = useState<Inspection | null>(null);
   const item = conflictItem && (!storeItem || conflictItem.version > storeItem.version) ? conflictItem : storeItem;
   usePageTitle(detail.status === 'missing' ? '검수 건을 찾을 수 없음' : '약포지 판정');
@@ -120,10 +120,15 @@ function JudgmentScreen({ id }: { id: string }) {
     wasLoading.current = detail.status === 'loading';
   }, [detail.status]);
 
+  // 저장을 마치고 나가는 중인지. 주소가 먼저 바뀌고 화면은 조금 뒤에 바뀐다(느린 컴퓨터일수록 늦다).
+  // 그 사이에 누른 뒤로 가기 등을 저장하지 않은 입력이 있다고 막지 않는다. 이 화면에 남아 다시 입력하면 원래대로 막는다.
+  const savedRef = useRef(false);
+  useEffect(() => { if (!edit) savedRef.current = false; }, [edit]);
+
   // 저장하지 않은 입력이 있으면 새로고침·탭 닫기 전에 경고한다.
   useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    const warn = (event: BeforeUnloadEvent) => { if (!savedRef.current) event.preventDefault(); };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
@@ -175,13 +180,16 @@ function JudgmentScreen({ id }: { id: string }) {
   confirmLeaveRef.current = confirmLeave;
   useEffect(() => {
     if (!dirty && !saving) return;
-    return setLeaveGuard(proceed => confirmLeaveRef.current(() => leave(proceed)));
+    return setLeaveGuard(proceed => {
+      if (savedRef.current) proceed();
+      else confirmLeaveRef.current(() => leave(proceed));
+    });
   }, [dirty, saving]);
 
   // 상단 탭·장비 요약·복귀 링크·직전·직후 링크·브라우저 뒤로 가기 등 앱 안 이동은 모두 여기서 막고 확인한다.
   // 새 탭 열기(Cmd/Ctrl·가운데 클릭)는 이 화면을 떠나지 않으므로 막히지 않는다.
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    (dirty || savingRef.current) && !leavingRef.current && currentLocation.pathname !== nextLocation.pathname);
+    (dirty || savingRef.current) && !leavingRef.current && !savedRef.current && currentLocation.pathname !== nextLocation.pathname);
   const blockerRef = useRef(blocker);
   blockerRef.current = blocker;
   const leaveOpenRef = useRef(false);
@@ -380,7 +388,14 @@ function JudgmentScreen({ id }: { id: string }) {
       // 답을 받지 못해 다시 보낸 사이 다른 약사가 판정을 바꿨으면, 서버는 내 판정이 아니라 지금 판정을 돌려준다.
       const replaced = result.inspection.version > body.version + 1;
       showNotice(replaced ? `${label} 판정은 저장됐고, 그 뒤 ${describeJudgment(saved)}` : parts.filter(Boolean).join(' · '), target.pathname);
+      savedRef.current = true;
       leave(() => navigate(target.to)); // D-003 들어온 화면으로 자동 복귀
+      // 화면이 바뀌기 전에 뒤로 가면 이 화면이 그대로 남는다. 그때 입력하던 폼이 아니라 저장된 판정을 보여 준다.
+      startTransition(() => {
+        setConflictItem(result.inspection);
+        setSaving(false);
+        exitEdit();
+      });
     } catch (cause) {
       savingRef.current = false;
       if (cause instanceof PharmacyLeftError) return;

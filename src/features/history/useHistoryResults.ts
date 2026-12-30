@@ -21,13 +21,16 @@ export interface HistoryResultState {
   error: { kind: ApiErrorKind; request: Request } | null;
 }
 
-export function useHistoryResults(urlKey: string, commit: (query: HistoryQuery, replace: boolean) => void) {
+/** search: 화면을 그린 주소의 조건 문자열. urlKey는 여기서 모르는 값을 뺀 것이다. */
+export function useHistoryResults(urlKey: string, search: string, commit: (query: HistoryQuery, replace: boolean) => void) {
   const [state, setState] = useState<HistoryResultState>({ data: null, dataKey: null, committingKey: null, loading: true, error: null });
   const latestId = useRef(0);
   const busy = useRef(false);
   const dataKey = useRef<string | null>(null);
   const commitRef = useRef(commit);
   useEffect(() => { commitRef.current = commit; }, [commit]);
+  const drawnSearch = useRef(search);
+  useEffect(() => { drawnSearch.current = search; }, [search]);
 
   const load = useCallback(async (request: Request) => {
     const id = ++latestId.current;
@@ -57,28 +60,34 @@ export function useHistoryResults(urlKey: string, commit: (query: HistoryQuery, 
       setState(current => (current.committingKey ? { ...current, committingKey: null } : current));
       return;
     }
+    // 앞선 이동이 늦게 그려진 것이고(주소는 이미 다르다), 지금 주소의 결과는 이미 있다. 이전 조건을 다시 부르지 않는다. 곧 지금 주소로 그려진다.
+    const address = new URLSearchParams(window.location.search);
+    if (address.toString() !== drawnSearch.current && dataKey.current === queryKey(parseHistoryQuery(address))) return;
     void load({ query: parseHistoryQuery(new URLSearchParams(urlKey)), navigate: false });
   }, [urlKey, load]);
 
   // 화면을 떠나면 늦게 온 응답을 버린다.
   useEffect(() => () => { latestId.current += 1; }, []);
 
+  // 지금 보여 주는 결과의 조건. 조회에 성공하면 결과가 URL보다 먼저 그려지므로, 그 사이에는 반영하는 중인 조건이다.
+  const shownKey = state.committingKey ?? urlKey;
+
   /** 조회·페이지 이동·조건 초기화. 요청 중이면 무시한다. */
   const run = useCallback((query: HistoryQuery) => {
     if (busy.current) return;
-    // 지금 URL과 같은 조건이면 URL은 그대로 두고 결과만 새로 받는다.
-    void load({ query, navigate: queryKey(query) !== urlKey });
-  }, [load, urlKey]);
+    // 지금과 같은 조건이면 URL은 그대로 두고 결과만 새로 받는다.
+    void load({ query, navigate: queryKey(query) !== shownKey });
+  }, [load, shownKey]);
 
   const retry = useCallback(() => {
     if (busy.current || !state.error) return;
     void load(state.error.request);
   }, [load, state.error]);
 
-  // 지금 URL 조건에 대한 결과만 보여 준다(뒤로 가기 직후 등에는 이전 조건의 결과를 섞지 않는다).
-  const current = state.data && (state.dataKey === urlKey || state.dataKey === state.committingKey) ? state.data : null;
+  // 그 조건에 대한 결과만 보여 준다(뒤로 가기 직후 등에는 이전 조건의 결과를 섞지 않는다).
+  const current = state.data && state.dataKey === shownKey ? state.data : null;
 
-  return { result: current, loading: state.loading, error: state.error, run, retry };
+  return { result: current, shownKey, loading: state.loading, error: state.error, run, retry };
 }
 
 export function historyErrorMessage(kind: ApiErrorKind) {

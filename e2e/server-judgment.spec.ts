@@ -246,6 +246,25 @@ test('내 판정은 바로 고칠 수 있고, 앞의 판정이 기록에 남는�
   expect(item.judgmentHistory).toHaveLength(1);
 });
 
+// 주소만 먼저 바뀌고 화면이 늦게 따라오면, 그 틈에 누른 것이 이전 화면 기준으로 처리된다. 느린 컴퓨터일수록 틈이 길다.
+// 아래와 이력의 같은 검사는 틈이 생기는 순간에 페이지 안에서 누르므로, 검사하는 컴퓨터의 속도와 상관없다.
+test('저장을 마치고 화면이 바뀌는 순간에 뒤로 가기를 눌러도 무시되지 않는다', async ({ page }) => {
+  await openPouch(page);
+  await fillFalsePositive(page, '바로 뒤로');
+  await page.evaluate(() => {
+    const push = history.pushState;
+    history.pushState = function (...args) {
+      push.apply(this, args);
+      if (location.pathname === '/live') history.back();
+    };
+  });
+  await saveButton(page).click();
+  // 판정이 저장된 약포지에만 있는 버튼이다.
+  await expect(page.getByRole('button', { name: /판정 변경|재판정/ })).toBeVisible();
+  await expect(page.locator('main')).toContainText('바로 뒤로');
+  await expect(dialog(page)).toHaveCount(0);
+});
+
 test('저장하는 중에 다른 화면으로 가면, 끝난 뒤 옮기지 않고 결과만 알린다', async ({ page }) => {
   const { server, item } = await openPouch(page);
   const wait = held(route => route.fulfill(feedOf(server).save(item.id, route.request().postDataJSON())));
@@ -659,6 +678,24 @@ test('이력을 조건·쪽으로 조회하고, 상세에서 돌아와도 새로
   expect(page.url()).toBe(url);
   await expect(resultRows(page)).toHaveCount(5);
   await expect(selectBox(page, 'filter-device')).toContainText(DEVICE);
+});
+
+test('조회 결과가 바뀌는 순간에 상세 보기를 눌러도, 방금 조회한 조건으로 돌아온다', async ({ page }) => {
+  await openHistory(page);
+  await pick(page, 'filter-ai', '이상 가능성');
+  await page.evaluate(() => {
+    const rows = () => document.querySelectorAll('.ant-table-tbody tr.ant-table-row');
+    new MutationObserver((_, observer) => {
+      if (rows().length !== 5) return;
+      observer.disconnect();
+      rows()[0].querySelector<HTMLElement>('a.table-link')!.click();
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: '조회', exact: true }).click();
+  await expect(title(page)).toContainText('약포지 판정');
+  await page.getByRole('link', { name: '← 검수 이력으로' }).click();
+  await expect(page).toHaveURL(/\/history\?ai=suspected$/);
+  await expect(resultRows(page)).toHaveCount(5);
 });
 
 test('마지막 쪽을 넘는 주소는 마지막 쪽으로 맞추고, 모르는 장비 조건은 장비를 받은 뒤에 지운다', async ({ page }) => {
