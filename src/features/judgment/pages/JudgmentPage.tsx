@@ -1,5 +1,5 @@
 import { Alert, Button, Grid, Modal, Result, Skeleton } from 'antd';
-import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { holdExit, requestExit } from '../../../components/ui/exitHold';
 import { setLeaveGuard } from '../../../components/ui/leaveGuard';
@@ -391,11 +391,9 @@ function JudgmentScreen({ id }: { id: string }) {
       savedRef.current = true;
       leave(() => navigate(target.to)); // D-003 들어온 화면으로 자동 복귀
       // 화면이 바뀌기 전에 뒤로 가면 이 화면이 그대로 남는다. 그때 입력하던 폼이 아니라 저장된 판정을 보여 준다.
-      startTransition(() => {
-        setConflictItem(result.inspection);
-        setSaving(false);
-        exitEdit();
-      });
+      setConflictItem(result.inspection);
+      setSaving(false);
+      exitEdit();
     } catch (cause) {
       savingRef.current = false;
       if (cause instanceof PharmacyLeftError) return;

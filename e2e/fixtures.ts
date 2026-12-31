@@ -107,3 +107,22 @@ export async function openUserMenu(page: Page) {
   await expect(page.getByTestId('user-menu-info')).toBeVisible();
   await expect(page.locator('.user-menu .ant-dropdown')).not.toHaveClass(/ant-slide-/);
 }
+
+/**
+ * 주소가 path로 시작하는 곳으로 바뀐 바로 다음 순간에 페이지 안에서 action을 한 번 실행한다.
+ * 화면이 주소보다 늦게 그려지면 이 순간에 누른 것이 이전 화면 기준으로 처리된다. 그 틈이 드러나게 브라우저를 4배 느리게 한다.
+ * 돌려주는 함수는 action이 실제로 실행됐는지 확인한다.
+ */
+export async function rightAfterNavigation(page: Page, path: string, action: () => void) {
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.evaluate(([start, code]) => {
+    const push = history.pushState;
+    history.pushState = function (...args) {
+      push.apply(this, args);
+      if (!`${location.pathname}${location.search}`.startsWith(start)) return;
+      history.pushState = push;
+      setTimeout(() => { document.documentElement.dataset.acted = 'true'; new Function(code)(); });
+    };
+  }, [path, `(${action})()`]);
+  return () => expect(page.locator('html')).toHaveAttribute('data-acted', 'true');
+}

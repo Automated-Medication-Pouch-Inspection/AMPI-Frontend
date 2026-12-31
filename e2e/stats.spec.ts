@@ -1,6 +1,6 @@
 import type { Download, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { chooseDecision, expect, openDevPanel, pick, setDevCheckbox, softNavigate, test } from './fixtures';
+import { chooseDecision, expect, openDevPanel, pick, rightAfterNavigation, setDevCheckbox, softNavigate, test } from './fixtures';
 
 // 5-2단계 통계(S-11, V1-701·702). 가상 데이터 기준 오늘은 2026-11-25(수)다.
 // 오늘: 15포, 이상 가능성 3 · 판독 불가 1, 판정 완료 1건(DEMO-008 AI 오검출) · 미판정 3건.
@@ -71,6 +71,42 @@ test.describe('5-2단계 통계', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/stats\?unit=week&date=2026-11-10$/);
     await expect(page.getByTestId('stats-range')).toHaveText('2026년 11월 9일(월) ~ 11월 15일(일)');
+  });
+
+  test('날짜를 바꾼 바로 다음 순간에 단위를 바꿔도 날짜가 남는다', async ({ page }) => {
+    await page.goto('/stats');
+    await waitStats(page);
+    await rightAfterNavigation(page, '/stats?date=2026-11-10', () => document.querySelector<HTMLElement>('input[type=radio][value=week]')!.click());
+    await page.getByLabel('기준 날짜').fill('2026-11-10');
+    await page.getByLabel('기준 날짜').press('Enter');
+    await expect(page.getByRole('radio', { name: '주' })).toBeChecked();
+    await expect(page.getByTestId('stats-range')).toHaveText('2026년 11월 9일(월) ~ 11월 15일(일)');
+    await expect(page).toHaveURL(/\/stats\?unit=week&date=2026-11-10$/);
+  });
+
+  test('앞선 날짜를 고치는 답이 다른 탭으로 옮긴 바로 다음 순간에 와도, 옮긴 화면에 그대로 있다', async ({ page }) => {
+    // 가상 서버의 답(150ms 넘게 기다리는 것)을 붙잡아 두었다가 정한 순간에 놓아준다.
+    await page.addInitScript(() => {
+      const w = window as unknown as { holdAnswers?: boolean; releaseAnswers: () => void };
+      const waiting: (() => void)[] = [];
+      const original = window.setTimeout;
+      w.releaseAnswers = () => { w.holdAnswers = false; waiting.splice(0).forEach(answer => answer()); };
+      window.setTimeout = ((run: () => void, ms = 0, ...rest: unknown[]) => {
+        if (!w.holdAnswers || ms < 150) return original(run, ms, ...rest);
+        waiting.push(run);
+        return 0;
+      }) as unknown as typeof window.setTimeout;
+    });
+    await page.goto('/devices');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('장비 상태');
+    await page.evaluate(() => { (window as unknown as { holdAnswers: boolean }).holdAnswers = true; });
+    await softNavigate(page, '/stats?date=2099-01-01');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('검수 통계');
+    const acted = await rightAfterNavigation(page, '/devices', () => (window as unknown as { releaseAnswers: () => void }).releaseAnswers());
+    await page.getByRole('link', { name: '장비 상태', exact: true }).click();
+    await acted();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('장비 상태');
+    await expect(page).toHaveURL(/\/devices$/);
   });
 
   test('오늘보다 뒤의 날짜나 잘못된 값은 서버가 정한 오늘로 정리한다', async ({ page }) => {

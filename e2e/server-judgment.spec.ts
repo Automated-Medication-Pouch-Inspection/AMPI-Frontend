@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { chooseDecision, expect, openUserMenu, pagination, pick, query, resultHeading, resultRows, selectBox, test, waitLoaded } from './fixtures';
+import { chooseDecision, expect, openUserMenu, pagination, pick, query, resultHeading, resultRows, rightAfterNavigation, selectBox, test, waitLoaded } from './fixtures';
 import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, feedOf, open, PASSWORD, ph1, ph2, poll, popup, problem, readFailed, sounds, type FakeInspection, type FakeServer } from './serverFixtures';
 
 // 서버 모드의 약포지 판정(S-04)과 검수 이력(S-05). 백엔드 응답은 serverFixtures.ts가 흉내 낸다.
@@ -263,6 +263,20 @@ test('저장을 마치고 화면이 바뀌는 순간에 뒤로 가기를 눌러�
   await expect(page.getByRole('button', { name: /판정 변경|재판정/ })).toBeVisible();
   await expect(page.locator('main')).toContainText('바로 뒤로');
   await expect(dialog(page)).toHaveCount(0);
+});
+
+test('저장을 마친 바로 다음 순간에 알림의 약포지를 열어도, 돌아갈 곳은 방금 저장한 약포지가 아니라 실시간 검수다', async ({ page }) => {
+  const { server } = await openPouch(page);
+  feedOf(server).pouch('anomaly');
+  await poll(page, server);
+  await expect(popup(page)).toBeVisible();
+  await fillFalsePositive(page);
+  const acted = await rightAfterNavigation(page, '/live', () => document.querySelector<HTMLElement>('.alert-popup-actions button')!.click());
+  await saveButton(page).click();
+  await acted();
+  await expect(title(page)).toContainText('#0003');
+  await page.locator('.back-link').first().click();
+  await expect(page).toHaveURL(/\/live$/);
 });
 
 test('저장하는 중에 다른 화면으로 가면, 끝난 뒤 옮기지 않고 결과만 알린다', async ({ page }) => {
@@ -695,6 +709,57 @@ test('조회 결과가 바뀌는 순간에 상세 보기를 눌러도, 방금 �
   await expect(title(page)).toContainText('약포지 판정');
   await page.getByRole('link', { name: '← 검수 이력으로' }).click();
   await expect(page).toHaveURL(/\/history\?ai=suspected$/);
+  await expect(resultRows(page)).toHaveCount(5);
+});
+
+test('조회 결과가 다른 탭으로 옮긴 바로 다음 순간에 와도, 옮긴 화면에 그대로 있다', async ({ page }) => {
+  await openHistory(page);
+  await pick(page, 'filter-ai', '이상 가능성');
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await original(...args);
+      if (/\/inspections\?/.test(String(args[0]))) await new Promise<void>(resolve => { (window as unknown as { releaseAnswer: () => void }).releaseAnswer = resolve; });
+      return response;
+    };
+  });
+  await page.getByRole('button', { name: '조회', exact: true }).click();
+  await page.waitForFunction(() => 'releaseAnswer' in window);
+  const acted = await rightAfterNavigation(page, '/live', () => (window as unknown as { releaseAnswer: () => void }).releaseAnswer());
+  await page.getByRole('link', { name: '실시간 검수', exact: true }).click();
+  await acted();
+  await expect(page.getByTestId('summary-unconfirmed')).toBeVisible();
+  await expect(page).toHaveURL(/\/live$/);
+});
+
+test('조회가 끝나 버튼이 풀리는 순간에 다시 조회해도 무시되지 않는다', async ({ page }) => {
+  await openHistory(page);
+  await pick(page, 'filter-ai', '이상 가능성');
+  const calls = () => page.evaluate(() => (window as unknown as { calls: number }).calls);
+  await page.evaluate(() => {
+    const w = window as unknown as { calls: number };
+    const original = window.fetch;
+    w.calls = 0;
+    // 두 번째 조회만 조금 뒤에 실패한다. 무시되지 않았으면 실패를 알린다.
+    window.fetch = async (...args) => {
+      if (!/\/inspections\?/.test(String(args[0])) || (w.calls += 1) === 1) return original(...args);
+      await new Promise(resolve => { setTimeout(resolve, 300); });
+      return new Response('{"detail":"internal"}', { status: 500, headers: { 'content-type': 'application/json' } });
+    };
+  });
+  await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>('.history-filters button[type=submit]')!;
+    let busy = false;
+    new MutationObserver((_, observer) => {
+      if (button.textContent!.includes('중')) { busy = true; return; }
+      if (!busy) return;
+      observer.disconnect();
+      button.click();
+    }).observe(button, { childList: true, characterData: true, subtree: true, attributes: true });
+  });
+  await page.getByRole('button', { name: '조회', exact: true }).click();
+  await expect.poll(calls).toBe(2);
+  await expect(page.locator('.history-error')).toContainText('잠시 후 다시 시도하세요');
   await expect(resultRows(page)).toHaveCount(5);
 });
 

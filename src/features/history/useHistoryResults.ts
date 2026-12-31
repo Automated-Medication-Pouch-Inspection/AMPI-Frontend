@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, type ApiErrorKind } from '../../lib/api/client';
 import { fetchHistory } from '../inspections/api';
 import type { HistoryPage } from '../inspections/types';
@@ -25,8 +25,8 @@ export interface HistoryResultState {
 export function useHistoryResults(urlKey: string, search: string, commit: (query: HistoryQuery, replace: boolean) => void) {
   const [state, setState] = useState<HistoryResultState>({ data: null, dataKey: null, committingKey: null, loading: true, error: null });
   const latestId = useRef(0);
-  /** URL을 바꾸지 않는 마지막 요청. 그 사이 URL이 다시 바뀌면 쓸모가 없어진다. */
-  const urlRequestId = useRef(0);
+  /** URL을 바꾸지 않는 마지막 요청과 그 조건. 그 사이 URL이 다른 조건으로 바뀌면 쓸모가 없어진다. */
+  const urlRequest = useRef({ id: 0, key: '' });
   const busy = useRef(false);
   const dataKey = useRef<string | null>(null);
   /** 조회를 반영한 URL이 그려질 때 함께 바뀐다. 그려지기 전에 뒤로 가면 urlKey가 바뀌지 않아 이것으로 알아챈다. */
@@ -38,7 +38,7 @@ export function useHistoryResults(urlKey: string, search: string, commit: (query
 
   const load = useCallback(async (request: Request) => {
     const id = ++latestId.current;
-    if (!request.navigate) urlRequestId.current = id;
+    if (!request.navigate) urlRequest.current = { id, key: queryKey(request.query) };
     busy.current = true;
     setState(current => ({ ...current, loading: true, error: null }));
     try {
@@ -53,7 +53,7 @@ export function useHistoryResults(urlKey: string, search: string, commit: (query
       setState({ data, dataKey: dataKey.current, committingKey: navigate ? dataKey.current : null, loading: false, error: null });
       if (!navigate) return;
       commitRef.current(query, !request.navigate);
-      startTransition(() => setDrawn(count => count + 1));
+      setDrawn(count => count + 1);
     } catch (cause) {
       if (id !== latestId.current) return;
       busy.current = false;
@@ -65,7 +65,7 @@ export function useHistoryResults(urlKey: string, search: string, commit: (query
   useEffect(() => {
     if (dataKey.current === urlKey) {
       // 다른 조건을 부르러 갔다가 결과 전에 돌아왔으면 그 요청은 버린다. 늦게 온 답이나 실패가 지금 결과를 지우지 않게 한다.
-      const abandoned = urlRequestId.current === latestId.current;
+      const abandoned = urlRequest.current.id === latestId.current && urlRequest.current.key !== urlKey;
       if (abandoned) {
         latestId.current += 1;
         busy.current = false;
