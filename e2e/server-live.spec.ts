@@ -264,7 +264,7 @@ test('다른 탭에서 약국을 바꿨으면 이 탭도 따라가고 이유를 
   server.selected = ph2.id;
   await poll(page, server);
   await expect(page.getByTestId('topbar-pharmacy')).toHaveText(ph2.name);
-  await expect(page.locator('.flash-notice')).toContainText('다른 탭에서 약국을 바꿔');
+  await expect(page.locator('.flash-notice')).toContainText(`약국이 바뀌어 이 화면도 ${ph2.name}`);
   await expectUnconfirmed(page, 1);
   await expect(popup(page)).toHaveCount(0);
   await expect(problem(page)).toHaveCount(0);

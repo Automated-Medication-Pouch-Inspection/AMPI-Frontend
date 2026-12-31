@@ -72,20 +72,22 @@ export function checkAuthError(error: unknown): never {
 interface RequestOptions extends RequestInit {
   /** 이 시간 안에 답이 끝나지 않으면 network 오류로 끝낸다. */
   timeoutMs?: number;
+  /** 401이 "로그인하지 않음"이라는 답인 요청. 지금 로그인의 만료로 알리지 않고, 뜻은 부르는 쪽이 정한다. */
+  asksSession?: boolean;
 }
 
 /**
  * 응답 본문의 형식은 여기서 확인하지 않는다. unknown으로 받아 기능별 api.ts가 확인한다.
  * 부르는 쪽의 취소와 제한 시간을 AbortController로 합친다. AbortSignal.any·timeout은 없는 브라우저가 있다(Safari 17.4·Chrome 116 미만).
  */
-export async function request(path: string, { timeoutMs = REQUEST_TIMEOUT_MS, ...options }: RequestOptions = {}): Promise<unknown> {
+export async function request(path: string, { timeoutMs = REQUEST_TIMEOUT_MS, asksSession = false, ...options }: RequestOptions = {}): Promise<unknown> {
   const controller = new AbortController();
   const abort = () => controller.abort();
   const timer = setTimeout(abort, timeoutMs);
   if (options.signal?.aborted) abort();
   options.signal?.addEventListener('abort', abort);
   try {
-    return await send(path, options, controller.signal);
+    return await send(path, options, controller.signal, asksSession);
   } finally {
     clearTimeout(timer);
     options.signal?.removeEventListener('abort', abort);
@@ -93,7 +95,7 @@ export async function request(path: string, { timeoutMs = REQUEST_TIMEOUT_MS, ..
 }
 
 /** signal: 부르는 쪽의 취소와 제한 시간을 합친 것. options.signal은 부르는 쪽이 그만뒀는지 볼 때만 쓴다. */
-async function send(path: string, options: RequestInit, signal: AbortSignal): Promise<unknown> {
+async function send(path: string, options: RequestInit, signal: AbortSignal, asksSession: boolean): Promise<unknown> {
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   if (options.body !== undefined && options.body !== null) headers.set('Content-Type', 'application/json');
@@ -108,7 +110,9 @@ async function send(path: string, options: RequestInit, signal: AbortSignal): Pr
     const body: unknown = await response.json().catch(() => undefined);
     // 이미 그만둔 요청(약국 변경·로그아웃)의 401이 새 로그인을 만료시키지 않게 한다.
     if (options.signal?.aborted) throw new ApiError('network', null);
-    checkAuthError(new ApiError(kindFrom(response.status, errorCode(body)), response.status, requestId, body));
+    const error = new ApiError(kindFrom(response.status, errorCode(body)), response.status, requestId, body);
+    if (asksSession) throw error;
+    checkAuthError(error);
   }
   // 204(로그아웃)는 본문이 없다.
   if (response.status === 204) return undefined;

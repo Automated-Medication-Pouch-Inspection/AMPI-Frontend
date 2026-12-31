@@ -171,6 +171,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .auth-status:empty { display: none; }
 .auth-links { text-align: center; }
 .auth-links .ant-btn-link { padding: 0; }
+.auth-links a[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
 .auth-loading { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 40vh; color: var(--muted); }
 .field-help { margin: 0; }
 .password-row { display: flex; gap: 8px; }

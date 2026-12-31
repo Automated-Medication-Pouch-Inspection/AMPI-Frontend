@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, openUserMenu, test } from './fixtures';
-import { fail, fakeServer, PASSWORD, ph1, ph2, signIn } from './serverFixtures';
+import { fail, fakeServer, PASSWORD, ph1, ph2, signIn, type FakeServer } from './serverFixtures';
 
 // 서버 모드(VITE_API_MODE=server)의 로그인·복원·약국 선택·로그아웃과 연결 전 화면.
 // 백엔드 응답은 serverFixtures.ts가 흉내 낸다. 실제 서버로 확인한 결과를 대신하지 않는다. 실시간 검수는 server-live.spec.ts가 다룬다.
@@ -325,6 +325,255 @@ test.describe('탭 두 개가 로그인을 함께 쓸 때', () => {
     await expect(pharmacyName(other)).toHaveText(ph1.name);
     await expect(pharmacyName(page)).toHaveText(ph1.name);
     expect(server.selected).toBe(ph1.id);
+  });
+});
+
+// ── 답을 기다리는 사이 로그인이나 화면이 바뀐 경우 ──
+
+const PUT_PHARMACY = 'PUT /api/v1/auth/session/pharmacy';
+const GET_SESSION = 'GET /api/v1/auth/session';
+const POST_SESSION = 'POST /api/v1/auth/session';
+const people = {
+  first: { id: 'u-1', name: '시험약사', email: 'tester@example.com', role: 'manager' },
+  second: { id: 'u-2', name: '둘째약사', email: 'second@example.com', role: 'manager' },
+};
+const sessionOf = (person: keyof typeof people, pharmacy: typeof ph1 | null, pharmacies = [ph1, ph2]) => ({ json: { user: people[person], pharmacies, pharmacy } });
+
+/** 다음 요청 하나를 붙잡는다. 답은 요청이 닿은 순간에 정하고(그때의 로그인에 대한 답), answer를 부르면 보낸다. */
+function holdNext(server: FakeServer, key: string, make: () => { status?: number; json: unknown }) {
+  let release!: () => void, reached!: () => void, sent!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const arrived = new Promise<void>(resolve => { reached = resolve; });
+  const done = new Promise<void>(resolve => { sent = resolve; });
+  server.override[key] = async route => {
+    delete server.override[key];
+    const response = make();
+    reached();
+    await gate;
+    await route.fulfill(response).catch(() => undefined);
+    sent();
+  };
+  return { arrived, answer: async (page: Page) => { release(); await done; await page.waitForTimeout(400); } };
+}
+async function fillLogin(page: Page, email = 'tester@example.com') {
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+}
+const pharmacyButton = (page: Page, pharmacy: typeof ph1) => page.getByRole('button', { name: pharmacy.name });
+const topPharmacy = (page: Page) => page.getByTestId('topbar-pharmacy');
+const expiredDialog = (page: Page) => page.getByTestId('session-expired');
+/** aria-disabled여도 누른다(Playwright는 풀릴 때까지 기다린다). */
+const press = (target: Locator) => target.click({ force: true });
+async function chooseMenu(page: Page, name: string) {
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name }).click();
+}
+
+test.describe('약국을 고르는 답이 늦게 올 때', () => {
+  /** 약국을 누르고 답이 오기 전에 "다른 계정으로 로그인"으로 나간다. */
+  async function leaveWhileChoosing(page: Page, make: () => { status?: number; json: unknown }) {
+    const server = await fakeServer(page, { pharmacies: [ph1, ph2] });
+    await signIn(page);
+    const put = holdNext(server, PUT_PHARMACY, make);
+    await pharmacyButton(page, ph1).click();
+    await put.arrived;
+    await page.getByRole('button', { name: '다른 계정으로 로그인' }).click();
+    await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
+    return put;
+  }
+
+  test('로그아웃했으면 앞사람의 화면을 다시 열지 않는다', async ({ page }) => {
+    const put = await leaveWhileChoosing(page, () => sessionOf('first', ph1));
+    await put.answer(page);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByLabel('이메일')).toBeVisible();
+  });
+
+  test('다른 사람이 로그인해 같은 약국을 골랐으면 앞사람 이름으로 바뀌지 않는다', async ({ page }) => {
+    const put = await leaveWhileChoosing(page, () => sessionOf('first', ph1));
+    await fillLogin(page, 'second@example.com');
+    await pharmacyButton(page, ph1).click();
+    await expect(topPharmacy(page)).toHaveText(ph1.name);
+    await put.answer(page);
+    await expect(page.getByTestId('user-menu')).toHaveAttribute('aria-label', /둘째약사/);
+  });
+
+  test('앞사람의 요청이 만료(401)로 끝나도, 새로 로그인한 사람은 그대로 쓴다', async ({ page }) => {
+    const put = await leaveWhileChoosing(page, () => ({ status: 401, json: { detail: 'authentication_required' } }));
+    await fillLogin(page, 'second@example.com');
+    await expect(page.getByText('둘째약사님은')).toBeVisible();
+    await put.answer(page);
+    await expect(page.getByText('둘째약사님은')).toBeVisible();
+    await expect(expiredDialog(page)).toHaveCount(0);
+  });
+
+  /** 시험약국을 쓰다가 약국 변경 화면에서 둘째약국을 누르고, 답은 붙잡아 둔다. */
+  async function changing(page: Page, make: (server: FakeServer) => { status?: number; json: unknown }) {
+    const server = await fakeServer(page.context(), { pharmacies: [ph1, ph2] });
+    await signIn(page);
+    await pharmacyButton(page, ph1).click();
+    await expect(topPharmacy(page)).toHaveText(ph1.name);
+    await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('검수 이력');
+    await chooseMenu(page, '약국 변경');
+    const put = holdNext(server, PUT_PHARMACY, () => make(server));
+    await pharmacyButton(page, ph2).click();
+    await put.arrived;
+    return { server, put };
+  }
+
+  test('바꾸는 중에는 돌아가지 않고 이유를 알린 뒤, 끝나면 고른 약국으로 들어간다', async ({ page }) => {
+    const { put } = await changing(page, server => { server.selected = ph2.id; return sessionOf('first', ph2); });
+    const back = page.getByRole('button', { name: '선택하지 않고 돌아가기' });
+    await expect(back).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByTestId('pharmacy-busy')).toHaveCount(0);
+    await back.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('pharmacy-busy')).toContainText('약국을 바꾸는 중');
+    await expect(page).toHaveURL(/\/select-pharmacy$/);
+    await put.answer(page);
+    await expect(topPharmacy(page)).toHaveText(ph2.name);
+    await expect(page).toHaveURL(/\/history/);
+  });
+
+  test('바꾸지 못했으면 이유를 알리고 다시 돌아갈 수 있다', async ({ page }) => {
+    const { put } = await changing(page, () => ({ status: 500, json: { detail: 'internal' } }));
+    await press(page.getByRole('button', { name: '선택하지 않고 돌아가기' }));
+    await expect(page.getByTestId('pharmacy-busy')).toBeVisible();
+    await put.answer(page);
+    await expect(page.getByTestId('pharmacy-error')).toBeVisible();
+    await expect(page.getByTestId('pharmacy-busy')).toHaveCount(0);
+    await page.getByRole('button', { name: '선택하지 않고 돌아가기' }).click();
+    await expect(page).toHaveURL(/\/history/);
+    await expect(topPharmacy(page)).toHaveText(ph1.name);
+  });
+
+  test('브라우저의 뒤로 가기로 나갔으면 보던 화면에 두고, 약국이 바뀐 것은 알린다', async ({ page }) => {
+    const { put } = await changing(page, server => { server.selected = ph2.id; return sessionOf('first', ph2); });
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('검수 이력');
+    await put.answer(page);
+    await expect(topPharmacy(page)).toHaveText(ph2.name);
+    await expect(page.locator('.flash-notice')).toContainText('약국이 바뀌어');
+    await expect(page.locator('.flash-notice')).not.toContainText('다른 탭');
+    await expect(page).toHaveURL(/\/history/);
+  });
+
+  for (const [name, make] of [
+    ['앞사람', () => sessionOf('first', ph2)],
+    ['새로 로그인한 사람', () => sessionOf('second', ph2)],
+  ] as const) {
+    test(`그사이 다른 탭에서 다른 사람이 로그인했으면, ${name}의 답이 와도 만료로 둔다`, async ({ page }) => {
+      const { server, put } = await changing(page, make);
+      const other = await page.context().newPage();
+      await other.goto('/login');
+      await expect(topPharmacy(other)).toBeVisible();
+      await chooseMenu(other, '로그아웃');
+      // 이 탭이 새 로그인을 확인하기 전에 답이 오게, 확인하는 답을 먼저 붙잡는다.
+      const check = holdNext(server, GET_SESSION, () => sessionOf('second', null));
+      await fillLogin(other, 'second@example.com');
+      await expect(other.getByText('둘째약사님은')).toBeVisible();
+      await check.arrived;
+      if (name === '앞사람') await check.answer(page);
+      await put.answer(page);
+      if (name !== '앞사람') await check.answer(page);
+      await expect(expiredDialog(page)).toBeVisible();
+      await expect(page).toHaveURL(/\/select-pharmacy$/);
+    });
+  }
+});
+
+test.describe('로그인 상태를 묻는 답이 늦게 올 때', () => {
+  /** 두 탭을 열고 다른 탭에서 로그아웃한다. 이 탭은 아직 모른다. */
+  async function openAndSignOutElsewhere(page: Page) {
+    const server = await fakeServer(page.context());
+    await signIn(page);
+    await expect(topPharmacy(page)).toHaveText(ph1.name);
+    const other = await page.context().newPage();
+    await other.goto('/live');
+    await chooseMenu(other, '로그아웃');
+    await expect(other.getByTestId('login-reason')).toBeVisible();
+    await expect.poll(() => server.signedIn).toBe(false);
+    return { server, other };
+  }
+
+  test('새로고침하는 사이 다른 탭에서 다른 사람이 로그인했으면 앞사람 이름으로 열지 않는다', async ({ page }) => {
+    const { server, other } = await openAndSignOutElsewhere(page);
+    const get = holdNext(server, GET_SESSION, () => sessionOf('first', ph1, [ph1]));
+    await page.reload({ waitUntil: 'commit' });
+    await get.arrived;
+    await fillLogin(other, 'second@example.com');
+    await expect(topPharmacy(other)).toBeVisible();
+    await get.answer(page);
+    await expect(page.getByTestId('user-menu')).toHaveAttribute('aria-label', /둘째약사/);
+    await expect(expiredDialog(page)).toHaveCount(0);
+  });
+
+  for (const [name, make] of [
+    ['다른 사람', () => sessionOf('second', ph1, [ph1])],
+    ['만료(401)', () => ({ status: 401, json: { detail: 'authentication_required' } })],
+    ['서버 오류', () => ({ status: 500, json: { detail: 'internal' } })],
+  ] as const) {
+    test(`이 탭에서 다시 로그인한 뒤 앞선 확인의 답이 와도(${name}) 만료로 알리지 않는다`, async ({ page }) => {
+      const { server, other } = await openAndSignOutElsewhere(page);
+      const get = holdNext(server, GET_SESSION, make);
+      await fillLogin(other, 'second@example.com');
+      await get.arrived;
+      // 다시 로그인하는 동안 실시간 검수가 먼저 만료를 알리지 않게 바로 나간다.
+      await chooseMenu(page, '로그아웃');
+      await fillLogin(page);
+      await expect(topPharmacy(page)).toBeVisible();
+      await get.answer(page);
+      await expect(page.getByTestId('user-menu')).toHaveAttribute('aria-label', /시험약사/);
+      await expect(expiredDialog(page)).toHaveCount(0);
+    });
+  }
+});
+
+test.describe('로그인하는 답이 늦게 올 때', () => {
+  async function signingIn(page: Page, make: (server: FakeServer) => { status?: number; json: unknown }) {
+    const server = await fakeServer(page);
+    await page.goto('/password-reset');
+    await page.getByRole('link', { name: /로그인/ }).first().click();
+    const post = holdNext(server, POST_SESSION, () => make(server));
+    await fillLogin(page);
+    await post.arrived;
+    return post;
+  }
+  const succeed = (server: FakeServer) => { server.signedIn = true; server.selected = ph1.id; return sessionOf('first', ph1, [ph1]); };
+
+  test('비밀번호 재설정으로 옮기지 않고 이유를 알린다', async ({ page }) => {
+    const post = await signingIn(page, succeed);
+    const link = page.getByRole('link', { name: '비밀번호를 잊으셨나요?' });
+    await expect(link).toHaveAttribute('aria-disabled', 'true');
+    await press(link);
+    await expect(page.getByTestId('login-busy')).toContainText('로그인을 확인하는 중');
+    await expect(page).toHaveURL(/\/login$/);
+    await post.answer(page);
+    await expect(topPharmacy(page)).toHaveText(ph1.name);
+  });
+
+  test('로그인하지 못했으면 비밀번호 재설정으로 갈 수 있다', async ({ page }) => {
+    const post = await signingIn(page, () => ({ status: 401, json: { detail: 'invalid_credentials' } }));
+    const link = page.getByRole('link', { name: '비밀번호를 잊으셨나요?' });
+    await press(link);
+    await expect(page.getByTestId('login-busy')).toBeVisible();
+    await post.answer(page);
+    await expect(page.getByTestId('login-error')).toBeVisible();
+    await expect(page.getByTestId('login-busy')).toHaveCount(0);
+    await link.click();
+    await expect(page).toHaveURL(/\/password-reset$/);
+  });
+
+  test('뒤로 가기로 나갔으면 보던 화면에 두고, 로그인은 남아 있다', async ({ page }) => {
+    const post = await signingIn(page, succeed);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/password-reset$/);
+    await post.answer(page);
+    await expect(page).toHaveURL(/\/password-reset$/);
+    await page.getByRole('link', { name: /로그인/ }).first().click();
+    await expect(topPharmacy(page)).toHaveText(ph1.name);
   });
 });
 
