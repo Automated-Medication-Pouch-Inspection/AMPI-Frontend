@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { expect, openUserMenu, test } from './fixtures';
+import { chooseDecision, expect, openUserMenu, test } from './fixtures';
 import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, feedOf, NOW, open, ph1, ph2, poll, popup, problem, readFailed, sounds, TODAY, type FakeInspection, type FakeServer } from './serverFixtures';
 
 // 서버 모드의 실시간 검수(S-03)와 이상 알림. 백엔드 응답은 serverFixtures.ts가 흉내 낸다.
@@ -511,6 +511,28 @@ test('방금 이상으로 바뀐 약포지를 "이전 미확인 더 보기"로 �
   await poll(page, server);
   await expect(popup(page)).toHaveCount(0);
   expect(await sounds(page)).toBe(1);
+});
+
+test('목록으로 먼저 본 새 이상을 판정했으면, 뒤늦게 온 이벤트로 다시 알리지 않는다', async ({ page }) => {
+  const { server, old, more } = await openWithOldLearning(page);
+  const feed = feedOf(server);
+  feed.update(old, 'anomaly');
+  await more.click();
+  await expect(page.locator('.review-row')).toHaveCount(46);
+  // 판정을 저장하면 바로 다시 묻는다. 그 답에 판정 전의 이벤트만 온다.
+  const late = feed.page(feed.seq - 1, 100);
+  await page.locator('.review-row').last().getByRole('link').click();
+  await chooseDecision(page, 'AI 오검출');
+  await page.getByLabel('메모').fill('확인함');
+  server.feedOverride.events = route => route.fulfill({ json: late });
+  await page.getByRole('button', { name: /판정 저장$/ }).click();
+  await expect(page).toHaveURL(/\/live$/);
+  await poll(page, server);
+  delete server.feedOverride.events;
+  await poll(page, server);
+  await expectUnconfirmed(page, 45);
+  await expect(popup(page)).toHaveCount(0);
+  expect(await sounds(page)).toBe(0);
 });
 
 test('"이전 미확인 더 보기"로 받은 옛 미확인은, 나중에 내용이 바뀌어도 새 이상으로 알리지 않는다', async ({ page }) => {

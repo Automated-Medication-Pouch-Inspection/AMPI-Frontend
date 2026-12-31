@@ -13,6 +13,9 @@ import { SessionLoading } from '../components/RouteGuards';
 import { loadSession, setLogoutFailed, setSession, useAuth } from '../sessionStore';
 import type { LoginState } from '../useSignOut';
 
+/** 로그인을 누른 횟수. 이 화면을 떠났다 돌아와 다음 사람이 로그인했는지 본다. */
+let submits = 0;
+
 // S-01 로그인(V1-101). 로그인 버튼은 항상 활성(D-002와 같은 기준), 오류는 칸 옆에 표시하고 첫 오류 칸으로 포커스를 옮긴다.
 export function LoginPage() {
   usePageTitle('로그인');
@@ -59,8 +62,11 @@ export function LoginPage() {
     setFormError(null);
     if (found.length) { focus(found[0].field); return; }
     setPending(true);
+    const submit = ++submits;
     try {
       const session = await login({ email: email.trim(), password });
+      // 답을 기다리다 나간 사이 다음 사람이 로그인을 눌렀다. 앞사람의 로그인은 쓰지 않고 끝낸다. 다음 로그인은 이 로그아웃을 기다린다(api.ts).
+      if (submit !== submits) { logout().catch(() => setLogoutFailed(!signedInSinceLogout())); return; }
       // 뒤로 가기로 이 화면을 떠났어도 서버에는 로그인이 됐다. 로그인은 반영하고, 보고 있는 화면은 옮기지 않는다.
       setSession(session);
       if (leftRef.current) return;

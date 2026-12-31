@@ -566,6 +566,44 @@ test.describe('로그인하는 답이 늦게 올 때', () => {
     await expect(page).toHaveURL(/\/password-reset$/);
   });
 
+  /** 답을 기다리다 뒤로 나간 뒤, 돌아와서 다음 사람이 로그인을 누른다. */
+  async function nextPersonSignsIn(page: Page) {
+    const server = await fakeServer(page);
+    await page.goto('/password-reset');
+    const toLogin = page.getByRole('link', { name: /로그인/ }).first();
+    await toLogin.click();
+    const post = holdNext(server, POST_SESSION, () => succeed(server));
+    await fillLogin(page);
+    await post.arrived;
+    await page.goBack();
+    await toLogin.click();
+    await fillLogin(page, 'second@example.com');
+    // 로그인은 쿠키 하나를 함께 쓴다. 앞사람의 답이 나중에 오면 쿠키도 앞사람의 것이 되므로, 두 로그인을 겹쳐 보내지 않는다.
+    const posts = () => server.calls.filter(call => call.method === 'POST').map(call => call.path.replace('/api/v1/auth/', ''));
+    await page.waitForTimeout(300);
+    expect(posts()).toEqual(['session']);
+    return { server, post, posts };
+  }
+
+  test('나간 사이 다음 사람이 로그인했으면, 앞사람의 로그인을 끝내고 다음 사람으로 연다', async ({ page }) => {
+    const { server, post, posts } = await nextPersonSignsIn(page);
+    await post.answer(page);
+    await expect(page.getByTestId('user-menu')).toHaveAttribute('aria-label', /둘째약사/);
+    await expect(expiredDialog(page)).toHaveCount(0);
+    expect(posts()).toEqual(['session', 'logout', 'session']);
+    expect(server.email).toBe('second@example.com');
+  });
+
+  test('나간 사이 다음 사람이 로그인하지 못했어도, 앞사람의 로그인이 남지 않는다', async ({ page }) => {
+    const { server, post } = await nextPersonSignsIn(page);
+    server.override[POST_SESSION] = route => fail(route, 401, 'invalid_credentials');
+    await post.answer(page);
+    await expect(page.getByTestId('login-error')).toBeVisible();
+    expect(server.signedIn).toBe(false);
+    await page.reload();
+    await expect(page.getByLabel('이메일')).toBeVisible();
+  });
+
   test('뒤로 가기로 나갔으면 보던 화면에 두고, 로그인은 남아 있다', async ({ page }) => {
     const post = await signingIn(page, succeed);
     await page.goBack();

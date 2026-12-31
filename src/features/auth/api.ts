@@ -17,6 +17,8 @@ const LOGOUT_TIMEOUT_MS = 10_000;
 
 /** 진행 중인 로그아웃. 끝나기 전에 다시 로그인하면 늦게 온 로그아웃 응답이 새 로그인 쿠키를 지울 수 있어 먼저 기다린다. */
 let pendingLogout: Promise<void> = Promise.resolve();
+/** 진행 중인 로그인. 겹쳐 보내면 늦게 끝난 앞사람의 로그인이 쿠키를 차지하므로, 끝난 뒤에 다음 로그인을 보낸다. */
+let pendingLogin: Promise<unknown> = Promise.resolve();
 /** 마지막으로 로그아웃을 요청할 때의 로그인 */
 let signInAtLogout: string | null = null;
 
@@ -35,8 +37,14 @@ export async function fetchSession(): Promise<Session | null> {
 }
 
 /** POST /auth/session. 소속 약국이 한 곳이면 서버가 그 약국을 선택한 세션을 돌려준다. */
-export async function login(credentials: Credentials): Promise<Session> {
+export function login(credentials: Credentials): Promise<Session> {
   if (!serverMode) return mock.login(credentials);
+  const next = pendingLogin.catch(() => undefined).then(() => startSession(credentials));
+  pendingLogin = next;
+  return next;
+}
+
+async function startSession(credentials: Credentials): Promise<Session> {
   await pendingLogout.catch(() => undefined);
   const session = toSession(await request('/auth/session', { method: 'POST', body: JSON.stringify(credentials) }));
   shareSignIn();
