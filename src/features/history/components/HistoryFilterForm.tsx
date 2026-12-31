@@ -2,12 +2,13 @@ import { Button, Checkbox, Select } from 'antd';
 import { useRef, useState, type FormEvent } from 'react';
 import { aiResultLabels, decisionLabels, errorTypeLabels, errorTypes, historyPeriodLabels } from '../../inspections/constants';
 import type { AiResult, Decision, Device, ErrorType, HistoryPeriod } from '../../inspections/types';
-import { defaultFilters, isDefaultFilters, normalizeFilters, sameFilters, type HistoryFilters } from '../historyQuery';
+import { defaultFilters, deviceLabel, isDefaultFilters, normalizeFilters, sameFilters, type HistoryFilters } from '../historyQuery';
 
 interface Props {
   /** URL에 적용된 조건 */
   applied: HistoryFilters;
-  devices: Device[];
+  /** 아직 받지 못했으면 null */
+  devices: Device[] | null;
   busy: boolean;
   onSubmit: (filters: HistoryFilters) => void;
 }
@@ -32,6 +33,7 @@ export function HistoryFilterForm({ applied, devices, busy, onSubmit }: Props) {
 
   const dirty = !sameFilters(draft, applied);
   const canReset = !isDefaultFilters(applied) || !isDefaultFilters(draft);
+  const deviceOptions = devices?.map(device => ({ value: device.id, label: device.name })) ?? [draft.device, applied.device].flatMap((id, index, ids) => id && ids.indexOf(id) === index ? [{ value: id, label: deviceLabel(id, null) }] : []);
   const update = (patch: Partial<HistoryFilters>) => setDraft(current => normalizeFilters({ ...current, ...patch }));
 
   function submit(event: FormEvent) {
@@ -65,7 +67,7 @@ export function HistoryFilterForm({ applied, devices, busy, onSubmit }: Props) {
             id="filter-device"
             value={draft.device ?? ALL}
             onChange={value => update({ device: value === ALL ? null : value })}
-            options={[{ value: ALL, label: '전체 장비' }, ...devices.map(device => ({ value: device.id, label: device.name }))]}
+            options={[{ value: ALL, label: '전체 장비' }, ...deviceOptions]}
           />
         </div>
         <div className="field inline">

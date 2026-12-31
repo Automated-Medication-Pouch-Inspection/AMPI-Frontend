@@ -1,4 +1,5 @@
-import type { ApiErrorKind } from '../../lib/api/client';
+import type { ApiError, ApiErrorKind } from '../../lib/api/client';
+import { serverMode } from '../../lib/api/mode';
 import { isUnconfirmed, needsReview } from '../inspections/inspectionRules';
 import type { Decision, ErrorType, Inspection, Judgment, JudgmentInput } from '../inspections/types';
 
@@ -80,14 +81,60 @@ export function isDirty(values: FormValues, initial?: FormValues) {
   return Boolean(values.decision || values.errorType || values.memo.trim() || values.actionDone);
 }
 
-export function saveErrorMessage(kind: ApiErrorKind) {
+/** 저장 실패 안내. title: 무슨 일인지, message: 이유와 할 일, note: 입력한 내용과 약포지의 상태 */
+export interface SaveProblem { title: string; message: string; note: string }
+
+/**
+ * 서버에 저장됐는지 알 수 없는 실패(서버 모드). 요청은 닿았는데 답만 받지 못했을 수 있어 "저장하지 못했습니다"라고 적지 않는다.
+ * 같은 내용을 다시 보내면 중복 방지 번호가 같아 한 번만 기록된다(requestFor).
+ */
+export function isSaveUncertain(error: ApiError) {
+  return serverMode && (error.kind === 'network' || error.kind === 'invalid-response' || [502, 503, 504].includes(error.status ?? 0));
+}
+
+/** maybeSaved: 앞서 보낸 저장의 답을 받지 못해, 이번에 실패했어도 그때 저장됐을 수 있는지 */
+export function saveProblem(error: ApiError, revising: boolean, maybeSaved: boolean): SaveProblem {
+  if (isSaveUncertain(error)) {
+    return {
+      title: '판정이 저장됐는지 확인하지 못했습니다',
+      message: error.kind === 'network' ? '서버의 답을 받지 못했습니다. 네트워크 연결을 확인한 뒤 다시 저장하세요.' : '서버의 답을 읽을 수 없습니다. 잠시 후 다시 저장하세요.',
+      note: '입력한 내용은 그대로 있습니다. 같은 내용으로 다시 저장하면 한 번만 기록됩니다.',
+    };
+  }
+  return { title: '판정을 저장하지 못했습니다', message: saveErrorMessage(error), note: saveErrorNote(error, revising, maybeSaved) };
+}
+
+function saveErrorNote(error: ApiError, revising: boolean, maybeSaved: boolean) {
+  if (error.kind === 'pharmacy-changed') return '이 약포지를 판정하려면 원래 약국을 다시 고르세요.';
+  if (error.code === 'pouch_not_reviewable') return '입력한 내용은 저장하지 않았습니다. 목록에서 다시 확인하세요.';
+  if (maybeSaved) return '입력한 내용은 그대로 있습니다. 앞서 보낸 판정은 서버에 저장됐을 수 있습니다. 다시 저장하면 확인할 수 있습니다.';
+  return revising
+    ? '입력한 내용은 그대로 있습니다. 저장된 판정은 바뀌지 않았습니다. 판정 변경 저장을 다시 누르세요.'
+    : '입력한 내용은 그대로 있습니다. 이 약포지는 미확인 상태로 남아 있습니다. 판정 저장을 다시 누르세요.';
+}
+
+function saveErrorMessage({ kind, code }: ApiError) {
   switch (kind) {
     case 'network': return '네트워크 연결이 끊겨 저장하지 못했습니다. 연결을 확인한 뒤 다시 저장하세요.';
     case 'unauthorized': return '로그인이 만료돼 저장하지 못했습니다. 다시 로그인한 뒤 저장하세요.';
     case 'forbidden': return '이 판정을 저장·변경할 권한이 없습니다. 관리약사에게 권한을 확인하세요.';
+    case 'pharmacy-changed': return '다른 탭에서 약국을 바꿔 저장하지 못했습니다. 이 화면도 곧 바뀐 약국으로 바뀝니다.';
+    case 'untrusted-origin': return '허용되지 않은 웹 주소에서 접속해 저장할 수 없습니다. 서비스 담당자에게 지금 접속한 주소를 알려 주세요.';
     case 'conflict': return '다른 약사가 먼저 판정을 저장했습니다. 저장된 판정을 확인한 뒤 다시 저장하세요.';
     case 'not-found': return '검수 건을 찾을 수 없어 저장하지 못했습니다. 목록에서 다시 선택하세요.';
-    case 'validation': return '입력값을 확인한 뒤 다시 저장하세요.';
+    case 'validation': return code === 'pouch_not_reviewable' ? '검수 결과가 바뀌어 지금은 판정할 수 없는 약포지입니다.' : '입력값을 확인한 뒤 다시 저장하세요.';
     default: return '서버 오류로 저장하지 못했습니다. 잠시 후 다시 저장하세요.';
+  }
+}
+
+/** 약포지를 불러오지 못한 이유(서버 모드). 없는 약포지는 따로 안내한다. */
+export function loadErrorMessage(kind: ApiErrorKind) {
+  switch (kind) {
+    case 'network': return '서버의 답을 받지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도하세요.';
+    case 'unauthorized': return '로그인이 만료됐습니다. 다시 로그인하면 이 화면으로 돌아옵니다.';
+    case 'forbidden': return '이 약국의 약포지를 볼 권한이 없습니다. 관리약사에게 권한을 확인하세요.';
+    case 'pharmacy-changed': return '다른 탭에서 약국을 바꿨습니다. 이 화면도 곧 바뀐 약국으로 바뀝니다.';
+    case 'invalid-response': return '서버가 보낸 약포지 정보를 읽을 수 없습니다. 계속되면 관리자에게 알려 주세요.';
+    default: return '서버 오류로 불러오지 못했습니다. 잠시 후 다시 시도하세요.';
   }
 }

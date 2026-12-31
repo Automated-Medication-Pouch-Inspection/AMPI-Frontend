@@ -12,11 +12,13 @@ interface Props {
   size?: 'large' | 'small';
   /** 지난 기록이면 지금 장비 마스킹 상태를 적용하지 않는다. */
   pastRecord?: boolean;
+  /** 어느 카메라의 촬영본인지. 카메라를 고를 수 있을 때만 적는다. */
+  camera?: string;
 }
 
 // 이미지를 보여주는 모든 곳은 이 컴포넌트를 거친다(계획 §3-3-1).
 // 차단 시 <img>를 아예 렌더링하지 않는다. 흐림 처리나 CSS 숨김을 쓰지 않는다.
-export function MaskedImage({ item, device, size = 'large', pastRecord = false }: Props) {
+export function MaskedImage({ item, device, size = 'large', pastRecord = false, camera }: Props) {
   if (isMaskingBlocked(item, device, pastRecord)) {
     const reason = !pastRecord && device?.maskingStatus !== 'ok' ? (device?.maskingStatus === 'failed' ? '장비 마스킹 실패' : '장비 마스킹 상태 확인 불가') : item.image.maskingStatus === 'failed' ? '마스킹 실패' : '마스킹 상태 확인 불가';
     return (
@@ -29,11 +31,11 @@ export function MaskedImage({ item, device, size = 'large', pastRecord = false }
   if (!item.image.url) {
     return <div className={`image-placeholder ${size}`}>이미지 없음<small>장비에서 이미지를 받지 못했습니다.</small></div>;
   }
-  return <CaptureImage key={item.image.url} url={item.image.url} item={item} size={size} />;
+  return <CaptureImage key={item.image.url} url={item.image.url} item={item} size={size} camera={camera} />;
 }
 
 /** 서버는 장비 연결이나 마스킹이 정상이 아니게 되면 이미지 요청을 거절한다. 깨진 그림 대신 이유를 적는다. */
-function CaptureImage({ url, item, size }: { url: string; item: Inspection; size: 'large' | 'small' }) {
+function CaptureImage({ url, item, size, camera }: { url: string; item: Inspection; size: 'large' | 'small'; camera?: string }) {
   const [failed, setFailed] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +66,7 @@ function CaptureImage({ url, item, size }: { url: string; item: Inspection; size
       src={url}
       width={640}
       height={400}
-      alt={`${item.deviceName} ${item.sequenceNo} 약포지 촬영 이미지${serverMode ? '' : '(시연)'}`}
+      alt={`${item.deviceName} ${item.sequenceNo} 약포지 ${camera ? `${camera} ` : ''}촬영 이미지${serverMode ? '' : '(시연)'}`}
       draggable={false}
       onError={() => setFailed(true)}
     />

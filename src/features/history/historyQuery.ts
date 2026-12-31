@@ -92,10 +92,15 @@ export function toHistorySearch(query: HistoryQuery): HistorySearch {
   };
 }
 
+/** 주소에 있는 장비의 이름. 장비 목록을 아직 받지 못했으면(null) ID를 그대로 보이지 않고 확인 중으로 적는다. */
+export function deviceLabel(deviceId: string, devices: Device[] | null) {
+  return devices ? devices.find(device => device.id === deviceId)?.name ?? '알 수 없는 장비' : '장비 이름 확인 중';
+}
+
 /** 결과 위에 보여 줄 적용 조건 요약. 기간과 최신순은 항상 넣는다. */
-export function describeFilters(filters: HistoryFilters, devices: Device[]) {
+export function describeFilters(filters: HistoryFilters, devices: Device[] | null) {
   const parts: string[] = [historyPeriodLabels[filters.period]];
-  if (filters.device) parts.push(devices.find(device => device.id === filters.device)?.name ?? '알 수 없는 장비');
+  if (filters.device) parts.push(deviceLabel(filters.device, devices));
   if (filters.ai) parts.push(`AI ${aiResultLabels[filters.ai]}`);
   if (filters.decision) parts.push(decisionLabels[filters.decision]);
   if (filters.errorType) parts.push(errorTypeLabels[filters.errorType]);

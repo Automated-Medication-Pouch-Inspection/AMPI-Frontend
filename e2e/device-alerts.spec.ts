@@ -238,6 +238,8 @@ test.describe('3단계 이상 알림', () => {
 
   test('브라우저 끊김 중 촬영은 재연결 후 순서대로 들어와 알림', async ({ page, context }) => {
     await page.goto('/live');
+    // 화면이 열린 뒤에 끊는다. 먼저 끊으면 로그인 확인이 실패해 실시간 검수가 열리지 않는다.
+    await expect(badge(page)).toHaveAttribute('aria-label', '미확인 3건');
     await context.setOffline(true);
     await capture(page, '1호기', '이상 가능성');
     await capture(page, '2호기', '이상 가능성');

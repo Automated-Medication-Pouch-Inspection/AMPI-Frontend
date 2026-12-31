@@ -1,5 +1,5 @@
 import { count, flag, invalid, list, nullable, oneOf, record, text, time } from '../../lib/api/parse';
-import type { ComponentStatus, Detection, Device, DeviceConnection, DeviceSession, ErrorType, Inspection, InspectionCounts, InspectionStatus, Judgment, MaskingStatus, RecordedDecision, SessionStatus } from './types';
+import type { CameraView, Capture, ComponentStatus, Detection, Device, DeviceConnection, DeviceSession, ErrorType, Inspection, InspectionCounts, InspectionStatus, Judgment, MaskingStatus, RecordedDecision, SessionStatus } from './types';
 
 // 실시간 검수 응답(서버 형식 → 화면 형식). 형식은 AMPI-Backend app/schemas/inspection_feed.py 기준(2026-12-28, 0b1938a).
 // 약속과 다른 값이 하나라도 있으면 그 응답 전체를 반영하지 않는다(invalid-response). 일부만 반영하면 빠진 약포지를 모르게 된다.
@@ -81,6 +81,13 @@ function toImage(value: unknown): Inspection['image'] {
   return { url: maskingStatus === 'ok' ? url : null, maskingStatus };
 }
 
+const cameraViews: readonly CameraView[] = ['top', 'bottom'];
+
+function toCapture(value: unknown): Capture {
+  const capture = record(value);
+  return { view: oneOf(cameraViews, capture.view), image: toImage(capture), detectedCount: nullable(capture.detectedCount, count), detections: list(capture.detections, toDetection) };
+}
+
 export function toInspection(value: unknown): Inspection {
   const item = record(value);
   const status = oneOf(inspectionStatuses, item.status);
@@ -97,6 +104,8 @@ export function toInspection(value: unknown): Inspection {
     status,
     detections: list(item.detections, toDetection),
     image: toImage(item.image),
+    captures: list(item.images, toCapture),
+    countMismatch: nullable(item.unreadableReason, text) === 'camera_count_mismatch',
     judgment: nullable(item.judgment, toJudgment),
     judgmentHistory: list(item.judgmentHistory, toJudgment),
     version: count(item.version),

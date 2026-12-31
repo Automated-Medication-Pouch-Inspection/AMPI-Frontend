@@ -120,6 +120,8 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .capture-image { display: block; width: 100%; height: auto; border-radius: 8px; }
 .capture-image.small { max-height: 140px; object-fit: contain; }
 .image-viewer { display: grid; gap: 12px; }
+.camera-views { display: grid !important; grid-template-columns: 1fr 1fr; }
+.camera-views .ant-radio-button-wrapper { height: 44px; line-height: 42px; padding-inline: 4px; text-align: center; }
 .viewer-viewport { position: relative; overflow: hidden; border-radius: 8px; background: var(--background); touch-action: none; }
 .viewer-viewport.zoomed { cursor: grab; }
 .viewer-canvas { position: relative; transform-origin: center; transition: transform .15s ease-out; }

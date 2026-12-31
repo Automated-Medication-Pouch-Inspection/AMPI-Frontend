@@ -1,4 +1,4 @@
-import type { AiResult, ComponentStatus, Decision, DeviceComponent, ErrorType, HistoryPeriod, InspectionStatus, RecordedDecision, SessionStatus } from './types';
+import type { AiResult, CameraView, ComponentStatus, Decision, DeviceComponent, ErrorType, HistoryPeriod, InspectionStatus, RecordedDecision, SessionStatus } from './types';
 
 // 화면 문구 기준(D-006). AI 결과를 최종 판정처럼 표현하지 않는다.
 export const aiResultLabels: Record<AiResult, string> = {
@@ -20,6 +20,8 @@ export const decisionLabels: Record<Decision, string> = {
 
 /** 저장된 판정의 표시. 판정을 고르는 곳에는 decisionLabels를 쓴다. */
 export const recordedDecisionLabels: Record<RecordedDecision, string> = { ...decisionLabels, unverifiable: '확인 불가' };
+
+export const cameraViewLabels: Record<CameraView, string> = { top: '상단 카메라', bottom: '하단 카메라' };
 
 export const unconfirmedLabel = '미확인';
 

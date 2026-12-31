@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { showNotice } from '../components/ui/noticeStore';
 import { clearAlerts, pushAlert } from '../features/alerts/alertStore';
 import { fetchSession } from '../features/auth/api';
-import { getAuthState, isMine, markExpired, setSession, subscribeAuth, useAuth } from '../features/auth/sessionStore';
+import { currentPharmacy, isMine, markExpired, onPharmacyChange, setSession, useAuth } from '../features/auth/sessionStore';
 import { connectFeed } from '../features/inspections/feedPolling';
 import { markFeedProblem, resetFeed } from '../features/inspections/feedStore';
 import { connectRealtime, receiveRealtimeEvent, setRealtimeLink } from '../features/inspections/realtime';
@@ -10,22 +10,8 @@ import { serverMode } from '../lib/api/mode';
 
 // 앱 전체에서 실시간 연결을 하나만 연다. 받은 이벤트는 화면 상태에 반영하고, 새로 미확인이 된 약포지는 알림으로 올린다.
 
-const currentPharmacy = () => {
-  const auth = getAuthState();
-  return auth.status === 'authenticated' ? auth.session.pharmacy : null;
-};
-
-// 서버 모드: 약국이 바뀌거나 로그아웃하면 화면이 다시 그려지기 전에 이전 약국의 데이터와 알림을 비운다.
-let owner: string | null = null;
-if (serverMode) {
-  subscribeAuth(() => {
-    const next = currentPharmacy()?.id ?? null;
-    if (next === owner) return;
-    owner = next;
-    resetFeed();
-    clearAlerts();
-  });
-}
+// 서버 모드: 이전 약국의 데이터와 알림을 비운다.
+if (serverMode) onPharmacyChange(() => { resetFeed(); clearAlerts(); });
 
 /** 서버가 이 약국을 볼 수 없다고 하면 세션을 다시 확인한다. 선택한 약국은 로그인에 저장돼 있어 다른 탭에서 바꾸면 이 탭에도 적용된다. */
 async function recheckPharmacy(signal: AbortSignal) {

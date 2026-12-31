@@ -5,6 +5,7 @@ import { navigation } from '../../constants/navigation';
 import { hasUnsavedInput, requestLeave } from '../ui/leaveGuard';
 import { DemoNotice } from '../ui/DemoNotice';
 import { ConnectionBanner } from '../ui/ConnectionBanner';
+import { ExitHeldDialog } from '../ui/ExitHeldDialog';
 import { FlashNotice } from '../ui/FlashNotice';
 import { useRealtimeSync } from '../../app/useRealtimeSync';
 import { setAlertSound, useAlerts } from '../../features/alerts/alertStore';
@@ -124,6 +125,7 @@ export function AppLayout() {
       </header>
       {serverMode ? <FeedConnectionBanner /> : <ConnectionBanner />}
       <AlertPopup />
+      <ExitHeldDialog />
       <main id="main-content" className="main-content" tabIndex={-1}>
         <DemoNotice />
         <DeviceStatusBanners />

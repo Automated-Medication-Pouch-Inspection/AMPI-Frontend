@@ -328,9 +328,7 @@ test.describe('탭 두 개가 로그인을 함께 쓸 때', () => {
   });
 });
 
-const pendingScreens: [string, string, 'not-connected' | 'judgment' | 'preparing'][] = [
-  ['/inspections/pouch-1', '약포지 판정', 'judgment'],
-  ['/history', '검수 이력', 'not-connected'],
+const pendingScreens: [string, string, 'not-connected' | 'preparing'][] = [
   ['/devices', '장비 상태', 'not-connected'],
   ['/devices/device-1', '장비 상태', 'not-connected'],
   ['/stats', '통계', 'preparing'],

@@ -1,4 +1,5 @@
 import { ApiError, request } from '../../lib/api/client';
+import { koreanDay } from '../../utils/formatDate';
 import { toFeedCounts, toFeedPage, toFeedSnapshot, toUnconfirmedPage, type UnconfirmedPage } from './feedResponse';
 import { addUnconfirmedPage, applyCounts, applyEvents, applySnapshot, getCountedDay, getFeed, getFeedCursor, getNextUnconfirmedId, getOldestUnconfirmedAt, markFeedProblem, markFeedSynced, type FeedProblem, type NewUnconfirmed } from './feedStore';
 
@@ -16,8 +17,6 @@ const PAGE_SIZE = 100;
 /** 날짜가 바뀌었는데 서버의 기준일이 그대로면(이 컴퓨터의 시계가 빠르면) 이 간격으로만 다시 묻는다. */
 const DAY_CHECK_MS = 60_000;
 
-const koreanDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
-
 export interface FeedHandlers {
   /** 새로 미확인이 된 약포지가 있을 때. 처음 스냅샷에 이미 있던 건은 오지 않는다. */
   onUnconfirmed: (added: NewUnconfirmed[]) => void;
@@ -29,8 +28,7 @@ function problemOf(error: unknown): FeedProblem {
   switch (error instanceof ApiError ? error.kind : 'server') {
     case 'network': return navigator.onLine ? 'network' : 'offline';
     case 'unauthorized': return 'expired';
-    // 소속이 해제된 약국은 404로 온다.
-    case 'forbidden': case 'not-found': return 'forbidden';
+    case 'forbidden': case 'pharmacy-changed': case 'not-found': return 'forbidden';
     case 'invalid-response': return 'format';
     default: return 'server';
   }
@@ -41,6 +39,12 @@ let loadMore: (() => Promise<void>) | null = null;
 
 /** 이전 미확인을 더 받는다. 실패하면 오류를 던진다. */
 export async function loadMoreUnconfirmed() { await loadMore?.(); }
+
+/** 지금 연결의 "바로 묻기". 연결이 없으면 null */
+let askFeed: (() => void) | null = null;
+
+/** 다음 확인 시각을 기다리지 않고 바로 묻는다. 판정을 저장한 뒤 건수와 목록을 서버 값으로 맞출 때 쓴다. */
+export function refreshFeed() { askFeed?.(); }
 
 /** 한 약국의 실시간 검수를 연결한다. 돌려준 함수를 부르면 진행 중인 요청까지 취소하고, 늦게 온 응답은 반영하지 않는다. */
 export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }: FeedHandlers): () => void {
@@ -117,7 +121,7 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
   async function pull() {
     if (!needsSnapshot) await takeEvents();
     if (needsSnapshot) { await takeSnapshot(); return; }
-    const newDay = koreanDay.format(new Date()) !== getCountedDay() && Date.now() - countsAskedAt > DAY_CHECK_MS;
+    const newDay = koreanDay(new Date()) !== getCountedDay() && Date.now() - countsAskedAt > DAY_CHECK_MS;
     if (!countsChanged && !newDay) return;
     countsAskedAt = Date.now();
     applyCounts(await get('summary', toFeedCounts));
@@ -174,6 +178,7 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
   window.addEventListener('online', onOnline);
   window.addEventListener('offline', onOffline);
   loadMore = takeOlderUnconfirmed;
+  askFeed = askNow;
   void tick();
   return () => {
     connection.abort();
@@ -182,5 +187,6 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
     window.removeEventListener('online', onOnline);
     window.removeEventListener('offline', onOffline);
     if (loadMore === takeOlderUnconfirmed) loadMore = null;
+    if (askFeed === askNow) askFeed = null;
   };
 }
