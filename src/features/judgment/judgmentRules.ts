@@ -118,7 +118,7 @@ function saveErrorMessage({ kind, code }: ApiError) {
     case 'network': return '네트워크 연결이 끊겨 저장하지 못했습니다. 연결을 확인한 뒤 다시 저장하세요.';
     case 'unauthorized': return '로그인이 만료돼 저장하지 못했습니다. 다시 로그인한 뒤 저장하세요.';
     case 'forbidden': return '이 판정을 저장·변경할 권한이 없습니다. 관리약사에게 권한을 확인하세요.';
-    case 'pharmacy-changed': return '다른 탭에서 약국을 바꿔 저장하지 못했습니다. 이 화면도 곧 바뀐 약국으로 바뀝니다.';
+    case 'pharmacy-changed': return '선택한 약국이 바뀌어 저장하지 못했습니다. 이 화면도 곧 바뀐 약국으로 바뀝니다.';
     case 'untrusted-origin': return '허용되지 않은 웹 주소에서 접속해 저장할 수 없습니다. 서비스 담당자에게 지금 접속한 주소를 알려 주세요.';
     case 'conflict': return '다른 약사가 먼저 판정을 저장했습니다. 저장된 판정을 확인한 뒤 다시 저장하세요.';
     case 'not-found': return '검수 건을 찾을 수 없어 저장하지 못했습니다. 목록에서 다시 선택하세요.';
@@ -133,7 +133,7 @@ export function loadErrorMessage(kind: ApiErrorKind) {
     case 'network': return '서버의 답을 받지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도하세요.';
     case 'unauthorized': return '로그인이 만료됐습니다. 다시 로그인하면 이 화면으로 돌아옵니다.';
     case 'forbidden': return '이 약국의 약포지를 볼 권한이 없습니다. 관리약사에게 권한을 확인하세요.';
-    case 'pharmacy-changed': return '다른 탭에서 약국을 바꿨습니다. 이 화면도 곧 바뀐 약국으로 바뀝니다.';
+    case 'pharmacy-changed': return '선택한 약국이 바뀌었습니다. 이 화면도 곧 바뀐 약국으로 바뀝니다.';
     case 'invalid-response': return '서버가 보낸 약포지 정보를 읽을 수 없습니다. 계속되면 관리자에게 알려 주세요.';
     default: return '서버 오류로 불러오지 못했습니다. 잠시 후 다시 시도하세요.';
   }

@@ -5,7 +5,7 @@ const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, 
 /**
  * 화면이 원인별 문구를 고를 수 있도록 오류를 구분한다(계획 §4-3 저장 실패).
  * - untrusted-origin: 서버가 허용하지 않은 웹 주소에서 요청했다. 같은 403이지만 계정이나 권한 문제가 아니다.
- * - pharmacy-changed: 이 로그인에서 고른 약국이 요청한 약국과 다르다. 다른 탭에서 약국을 바꾼 경우이고 권한 문제가 아니다.
+ * - pharmacy-changed: 이 로그인에서 고른 약국이 요청한 약국과 다르다. 다른 탭에서 바꿨거나 이 탭에서 바꾸다가 화면을 떠난 경우이고 권한 문제가 아니다.
  * - invalid-response: 서버가 성공이라고 답했지만 내용이 약속한 형식과 다르다(lib/api/parse.ts).
  */
 export type ApiErrorKind = 'network' | 'unauthorized' | 'forbidden' | 'untrusted-origin' | 'pharmacy-changed' | 'not-found' | 'conflict' | 'validation' | 'rate-limited' | 'server' | 'invalid-response';
