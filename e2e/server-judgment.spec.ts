@@ -295,6 +295,55 @@ test('저장하는 중에 다른 화면으로 가면, 끝난 뒤 옮기지 않�
   await topbarCount(page, 1);
 });
 
+test.describe('이 탭에서 약국을 누르고 답이 오기 전에 뒤로 가면, 다른 탭에서 바꿨다고 알리지 않는다', () => {
+  const PUT = 'PUT /api/v1/auth/session/pharmacy';
+  const pharmacies = [ph1, ph2];
+
+  /** 약국 변경에서 둘째약국을 누르고 뒤로 간다. 서버의 약국은 change를 부를 때 바뀐다. 바뀐 약국을 따라가면 문구가 사라지므로, 세션을 다시 묻는 답을 붙잡아 둔다. */
+  async function leaveWhileChanging(page: Page, server: FakeServer, change: () => void = () => {}) {
+    await openUserMenu(page);
+    await page.getByRole('menuitem', { name: '약국 변경' }).click();
+    const [pressed, follow] = [held(route => route.abort()), held(route => route.fallback())];
+    server.override[PUT] = pressed.handler;
+    server.override['GET /api/v1/auth/session'] = follow.handler;
+    await page.getByRole('button', { name: ph2.name }).click();
+    await expect.poll(() => server.calls.some(call => call.method === 'PUT' && call.path.endsWith('/session/pharmacy') && (call.body as { pharmacyId: string }).pharmacyId === ph2.id)).toBe(true);
+    change();
+    await page.goBack();
+    return () => { server.override = {}; pressed.release(); follow.release(); };
+  }
+
+  test('판정 저장', async ({ page }) => {
+    const { server, item } = await openPouch(page, { pharmacies });
+    const finish = await leaveWhileChanging(page, server);
+    await fillFalsePositive(page);
+    server.selected = ph2.id;
+    await saveButton(page).click();
+    await expect(saveError(page)).toContainText('선택한 약국이 바뀌어 저장하지 못했습니다');
+    await expect(page.locator('main')).not.toContainText('다른 탭');
+    expect(item.version).toBe(0);
+    finish();
+  });
+
+  test('판정 화면 불러오기', async ({ page }) => {
+    const { server } = await openPouch(page, { pharmacies });
+    const finish = await leaveWhileChanging(page, server, () => { server.selected = ph2.id; });
+    await expect(page.getByTestId('judgment-load-error')).toContainText('선택한 약국이 바뀌었습니다');
+    await expect(page.locator('main')).not.toContainText('다른 탭');
+    finish();
+  });
+
+  test('검수 이력 조회', async ({ page }) => {
+    const { server } = await openPouch(page, { pharmacies });
+    await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+    await waitLoaded(page);
+    const finish = await leaveWhileChanging(page, server, () => { server.selected = ph2.id; });
+    await expect(page.locator('.history-error')).toContainText('선택한 약국이 바뀌었습니다');
+    await expect(page.locator('main')).not.toContainText('다른 탭');
+    finish();
+  });
+});
+
 const savingDialog = (page: Page) => page.getByRole('dialog').filter({ has: page.getByTestId('exit-held') });
 
 test('저장이 끝날 때까지 약국 변경과 로그아웃을 막고 이유를 알리며, 실패하면 그 자리에서 결과를 보여 준다', async ({ page }) => {

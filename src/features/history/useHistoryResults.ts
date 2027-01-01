@@ -106,7 +106,7 @@ export function useHistoryResults(urlKey: string, search: string, commit: (query
 
 export function historyErrorMessage(kind: ApiErrorKind) {
   // 이 두 가지는 서버 모드에서만 온다.
-  if (kind === 'pharmacy-changed') return '다른 탭에서 약국을 바꿨습니다. 이 화면도 곧 바뀐 약국으로 바뀝니다.';
+  if (kind === 'pharmacy-changed') return '선택한 약국이 바뀌었습니다. 이 화면도 곧 바뀐 약국으로 바뀝니다.';
   if (kind === 'validation') return '서버가 조회 조건을 받아들이지 않았습니다. 조건을 초기화한 뒤 다시 조회하세요.';
   if (kind === 'network') return '네트워크 연결을 확인한 뒤 다시 시도하세요.';
   if (kind === 'unauthorized') return '로그인이 만료돼 조회하지 못했습니다. 다시 로그인한 뒤 조회하세요.';

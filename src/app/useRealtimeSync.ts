@@ -21,7 +21,8 @@ async function recheckPharmacy(signal: AbortSignal) {
   const before = currentPharmacy()?.id;
   setSession(session);
   if (session.pharmacy && session.pharmacy.id !== before) {
-    showNotice(`다른 탭에서 약국을 바꿔 이 화면도 ${session.pharmacy.name}(으)로 바뀌었습니다.`, window.location.pathname);
+    // 다른 탭에서 바꿨거나, 이 탭에서 바꾸다가 답을 받기 전에 화면을 떠났다. 어느 쪽인지 알 수 없어 이유를 단정하지 않는다.
+    showNotice(`선택한 약국이 바뀌어 이 화면도 ${session.pharmacy.name}(으)로 바뀌었습니다.`, window.location.pathname);
   }
 }
 

@@ -17,23 +17,34 @@ const LOGOUT_TIMEOUT_MS = 10_000;
 
 /** 진행 중인 로그아웃. 끝나기 전에 다시 로그인하면 늦게 온 로그아웃 응답이 새 로그인 쿠키를 지울 수 있어 먼저 기다린다. */
 let pendingLogout: Promise<void> = Promise.resolve();
+/** 진행 중인 로그인. 겹쳐 보내면 늦게 끝난 앞사람의 로그인이 쿠키를 차지하므로, 끝난 뒤에 다음 로그인을 보낸다. */
+let pendingLogin: Promise<unknown> = Promise.resolve();
 /** 마지막으로 로그아웃을 요청할 때의 로그인 */
 let signInAtLogout: string | null = null;
 
-/** GET /auth/session. 로그인하지 않았으면 null(401을 null로 바꾼다). */
+/**
+ * GET /auth/session. 로그인하지 않았으면 null(401을 null로 바꾼다).
+ * 답을 기다리는 사이 이 탭이나 다른 탭에서 새로 로그인했으면 앞 로그인에 대한 답이므로 버리고 다시 묻는다.
+ */
 export async function fetchSession(): Promise<Session | null> {
   if (!serverMode) return mock.getSession();
-  try {
-    return toSession(await request('/auth/session'));
-  } catch (error) {
-    if (error instanceof ApiError && error.kind === 'unauthorized') return null;
-    throw error;
-  }
+  const signIn = lastSignIn();
+  const answer = await request('/auth/session', { asksSession: true }).then(body => ({ session: toSession(body) })).catch((error: unknown) => ({ error }));
+  if (lastSignIn() !== signIn) return fetchSession();
+  if ('session' in answer) return answer.session;
+  if (answer.error instanceof ApiError && answer.error.kind === 'unauthorized') return null;
+  throw answer.error;
 }
 
 /** POST /auth/session. 소속 약국이 한 곳이면 서버가 그 약국을 선택한 세션을 돌려준다. */
-export async function login(credentials: Credentials): Promise<Session> {
+export function login(credentials: Credentials): Promise<Session> {
   if (!serverMode) return mock.login(credentials);
+  const next = pendingLogin.catch(() => undefined).then(() => startSession(credentials));
+  pendingLogin = next;
+  return next;
+}
+
+async function startSession(credentials: Credentials): Promise<Session> {
   await pendingLogout.catch(() => undefined);
   const session = toSession(await request('/auth/session', { method: 'POST', body: JSON.stringify(credentials) }));
   shareSignIn();
@@ -61,10 +72,10 @@ export function logout(): Promise<void> {
  */
 export function signedInSinceLogout() { return lastSignIn() !== signInAtLogout; }
 
-/** PUT /auth/session/pharmacy. 소속이 아닌 약국이면 403. */
-export async function selectPharmacy(pharmacyId: string): Promise<Session> {
+/** PUT /auth/session/pharmacy. 소속이 아닌 약국이면 403. 가상 서버의 요청은 끊을 수 없으므로, 부르는 쪽이 답을 쓰기 전에 signal을 본다. */
+export async function selectPharmacy(pharmacyId: string, signal: AbortSignal): Promise<Session> {
   if (!serverMode) return mock.selectPharmacy(pharmacyId);
-  return toSession(await request('/auth/session/pharmacy', { method: 'PUT', body: JSON.stringify({ pharmacyId }) }));
+  return toSession(await request('/auth/session/pharmacy', { method: 'PUT', body: JSON.stringify({ pharmacyId }), signal }));
 }
 
 /** POST /auth/password-reset { email } */

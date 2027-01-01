@@ -1,7 +1,7 @@
 import { ApiError, request } from '../../lib/api/client';
 import { koreanDay } from '../../utils/formatDate';
 import { toFeedCounts, toFeedPage, toFeedSnapshot, toUnconfirmedPage, type UnconfirmedPage } from './feedResponse';
-import { addUnconfirmedPage, applyCounts, applyEvents, applySnapshot, getCountedDay, getFeed, getFeedCursor, getNextUnconfirmedId, getOldestUnconfirmedAt, markFeedProblem, markFeedSynced, type FeedProblem, type NewUnconfirmed } from './feedStore';
+import { addUnconfirmedPage, applyCounts, applyEvents, applySnapshot, getCountedDay, getFeed, getFeedCursor, getListedFirst, getNextUnconfirmedId, getOldestUnconfirmedAt, markFeedProblem, markFeedSynced, settleListed, type FeedProblem, type NewUnconfirmed } from './feedStore';
 
 // 실시간 검수를 서버에 묻는 일. 스냅샷(지금 상태 전체)을 한 번 받고, 그 뒤로는 바뀐 것(이벤트)만 이어서 묻는다.
 // 끊겼다가 돌아와도 마지막으로 반영한 순번부터 이어 받으므로 그사이의 변경이 빠지지 않는다.
@@ -101,6 +101,7 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
 
   /** 바뀐 것을 모두 받아 반영한다. 순번이 어긋났거나(409) 읽을 수 없는 이벤트면 스냅샷부터 다시 받는다. */
   async function takeEvents() {
+    const listed = getListedFirst();
     for (let hasMore = true; hasMore;) {
       const afterSeq = getFeedCursor();
       try {
@@ -116,6 +117,7 @@ export function connectFeed(pharmacyId: string, { onUnconfirmed, onAccessLost }:
         return;
       }
     }
+    settleListed(listed);
   }
 
   async function pull() {

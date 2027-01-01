@@ -40,6 +40,11 @@ let cursor = 0;
 let nextUnconfirmedId: string | null = null;
 /** 이 시각부터의 미확인은 빠짐없이 가지고 있다. null이면 전부 가지고 있다. */
 let unconfirmedSince: string | null = null;
+/**
+ * 이벤트보다 목록으로 먼저 받은 미확인. 전부터 있던 것인지 방금 이상이 된 것인지 아직 모른다.
+ * 이어지는 이벤트에 있으면 방금 이상이 된 것이므로 알리고, 없으면 전부터 있던 것이다(settleListed).
+ */
+let listedFirst = new Set<InspectionId>();
 /** 집계 기준일. 한국 날짜가 바뀌면 다시 받는다. */
 let countedDay: string | null = null;
 /** 마지막으로 서버의 답을 받은 시각. 연결이 끊겼을 때만 화면에 보인다. */
@@ -53,6 +58,9 @@ export const getFeed = () => state;
 export const getFeedCursor = () => cursor;
 export const getNextUnconfirmedId = () => nextUnconfirmedId;
 export const getCountedDay = () => countedDay;
+export const getListedFirst = () => [...listedFirst];
+/** 목록을 받은 뒤에 물은 이벤트를 모두 반영했다. 거기에 없던 것은 전부터 있던 미확인이다. */
+export function settleListed(ids: InspectionId[]) { ids.forEach(id => listedFirst.delete(id)); }
 /** 화면에 있는 가장 오래된 미확인의 촬영 시각 */
 export const getOldestUnconfirmedAt = () => oldest(state.inspections.filter(isUnconfirmed));
 
@@ -60,6 +68,7 @@ export const getOldestUnconfirmedAt = () => oldest(state.inspections.filter(isUn
 export function resetFeed() {
   cursor = 0;
   nextUnconfirmedId = unconfirmedSince = countedDay = syncedAt = null;
+  listedFirst = new Set();
   set(empty);
 }
 
@@ -82,6 +91,9 @@ export function applySnapshot(snapshot: FeedSnapshot, limit: number): NewUnconfi
     return old && old.version > item.version ? old : item;
   });
   const added = state.counts ? newSince(inspections) : [];
+  // 이전 미확인은 스냅샷보다 조금 뒤에 이어서 받는다(feedPolling.ts). 그사이 이상이 된 것이 섞여 있으면 이벤트로 알게 된다.
+  const known = new Set([...state.inspections, ...added].map(item => item.id));
+  listedFirst = new Set(state.counts ? inspections.filter(item => isUnconfirmed(item) && !known.has(item.id)).map(item => item.id) : []);
   cursor = snapshot.lastSeq;
   nextUnconfirmedId = snapshot.unconfirmed.nextAfterId;
   unconfirmedSince = nextUnconfirmedId === null ? null : oldest(snapshot.unconfirmed.items);
@@ -143,11 +155,12 @@ export function applyEvents({ events, nextSeq }: FeedPage): AppliedEvents {
       const { inspection } = event;
       const before = next.inspections.find(item => item.id === inspection.id);
       result.countsChanged = true;
+      const listed = listedFirst.delete(inspection.id);
       // 화면에 없던 약포지도 더한다. 버리면 뒤늦게 이상이 된 약포지를 놓친다. 더 새로운 판정을 이미 가졌을 때만 버린다.
       if (!before) next = { ...next, inspections: [...next.inspections, inspection] };
       else if (inspection.version >= before.version) next = { ...next, inspections: next.inspections.map(item => item === before ? inspection : item) };
       else continue;
-      if (isUnconfirmed(inspection) && !(before && isUnconfirmed(before))) result.added.push({ id: inspection.id, late: event.type !== 'inspection.created' });
+      if (isUnconfirmed(inspection) && (listed || !(before && isUnconfirmed(before)))) result.added.push({ id: inspection.id, late: event.type !== 'inspection.created' });
       if (!next.devices.some(device => device.id === inspection.deviceId)) result.needsSnapshot = true;
       continue;
     }
@@ -212,6 +225,7 @@ export function applySavedInspection(saved: Inspection, unconfirmed: number) {
 /** 이전 미확인 한 페이지를 더한다. 새로 보이게 된 건수를 돌려준다. */
 export function addUnconfirmedPage(page: UnconfirmedPage) {
   const inspections = addMissing(state.inspections, page.items);
+  inspections.slice(state.inspections.length).forEach(item => listedFirst.add(item.id));
   const added = inspections.length - state.inspections.length;
   nextUnconfirmedId = page.nextAfterId;
   unconfirmedSince = nextUnconfirmedId === null ? null : oldest(page.items) ?? unconfirmedSince;

@@ -1,19 +1,21 @@
 import { Button } from 'antd';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { serverMode } from '../../../lib/api/mode';
 import { selectPharmacy } from '../api';
 import { OPERATOR_HOME, pharmacyErrorMessage, safeReturnPath } from '../authRules';
-import { setSession, useSession } from '../sessionStore';
+import { isMine, markExpired, setSession, useAuth } from '../sessionStore';
 import { useSignOut, type LoginState } from '../useSignOut';
 
 // S-02 약국 선택(V1-104). 소속 약국이 두 곳 이상일 때 로그인 후 고른다. 사용자 메뉴의 "약국 변경"으로도 연다.
 // 약국마다 버튼 하나: 누르면 바로 들어간다. 소속 여부는 서버가 다시 검사한다(403).
 export function PharmacySelectPage() {
   usePageTitle('약국 선택');
-  const session = useSession();
+  const auth = useAuth();
+  const session = auth.status === 'authenticated' ? auth.session : null;
+  const expired = auth.status === 'authenticated' && auth.expired;
   const location = useLocation();
   const navigate = useNavigate();
   const signOut = useSignOut();
@@ -22,7 +24,12 @@ export function PharmacySelectPage() {
   const returnState = loginState?.fromState ?? null;
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 바꾸는 중에 돌아가기를 눌렀는지. 이유를 알린다. */
+  const [backBlocked, setBackBlocked] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  // 화면을 떠났거나(로그아웃, 뒤로 가기) 로그인이 만료됐으면 요청을 끊는다. 늦게 온 답이 앞사람의 화면을 다시 열거나 새 로그인을 끝내지 않게 한다.
+  useEffect(() => () => requestRef.current?.abort(), [expired]);
 
   if (!session) return null;
   // 운영자는 약국에 소속되지 않으므로 고를 약국이 없다.
@@ -34,17 +41,26 @@ export function PharmacySelectPage() {
     if (pendingId) return;
     // 선택한 약국은 로그인에 저장돼 있어 다른 탭이 이미 바꿨을 수 있다. 서버 모드에서는 지금 약국을 눌러도 서버에 알린다.
     if (!serverMode && pharmacyId === session?.pharmacy?.id) { navigate(returnPath, { replace: true, state: returnState }); return; }
+    const { signal } = requestRef.current = new AbortController();
     setPendingId(pharmacyId);
     setError(null);
     try {
-      setSession(await selectPharmacy(pharmacyId));
+      const next = await selectPharmacy(pharmacyId, signal);
+      if (signal.aborted) return;
+      // 다른 탭에서 다른 사람이 로그인했으면 그 사람의 세션이 온다.
+      if (!isMine(next)) { markExpired(); return; }
+      setSession(next);
       navigate(returnPath, { replace: true, state: returnState });
     } catch (cause) {
-      setPendingId(null);
       const kind = cause instanceof ApiError ? cause.kind : 'server';
+      // 만료를 알리면 signal도 끊기므로 먼저 본다. 끊은 뒤에 온 401은 unauthorized로 오지 않는다(lib/api/client.ts).
       if (kind === 'unauthorized') { signOut('expired'); return; }
+      if (signal.aborted) return;
       setError(pharmacyErrorMessage(kind));
       requestAnimationFrame(() => errorRef.current?.focus());
+    } finally {
+      setPendingId(null);
+      setBackBlocked(false);
     }
   }
 
@@ -85,9 +101,12 @@ export function PharmacySelectPage() {
           );
         })}
       </ul>
+      <div role="status" className="auth-status">
+        {backBlocked && <p className="notice-inline" data-testid="pharmacy-busy">약국을 바꾸는 중이라 돌아갈 수 없습니다. 잠시 기다리세요.</p>}
+      </div>
       <p className="auth-links">
         {session.pharmacy
-          ? <Button type="link" onClick={() => navigate(returnPath, { state: returnState })}>선택하지 않고 돌아가기</Button>
+          ? <Button type="link" aria-disabled={Boolean(pendingId)} onClick={() => { if (pendingId) setBackBlocked(true); else navigate(returnPath, { state: returnState }); }}>선택하지 않고 돌아가기</Button>
           : <Button type="link" onClick={() => signOut('logged-out')}>다른 계정으로 로그인</Button>}
       </p>
     </>

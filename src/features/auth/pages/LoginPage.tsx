@@ -13,6 +13,9 @@ import { SessionLoading } from '../components/RouteGuards';
 import { loadSession, setLogoutFailed, setSession, useAuth } from '../sessionStore';
 import type { LoginState } from '../useSignOut';
 
+/** 로그인을 누른 횟수. 이 화면을 떠났다 돌아와 다음 사람이 로그인했는지 본다. */
+let submits = 0;
+
 // S-01 로그인(V1-101). 로그인 버튼은 항상 활성(D-002와 같은 기준), 오류는 칸 옆에 표시하고 첫 오류 칸으로 포커스를 옮긴다.
 export function LoginPage() {
   usePageTitle('로그인');
@@ -25,12 +28,16 @@ export function LoginPage() {
   const [errors, setErrors] = useState<AuthFieldError[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  /** 로그인하는 중에 비밀번호 재설정을 눌렀는지. 이유를 알린다. */
+  const [resetBlocked, setResetBlocked] = useState(false);
   const [retryingLogout, setRetryingLogout] = useState(false);
   const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
   const logoutFailed = auth.status === 'anonymous' && Boolean(auth.logoutFailed);
+  const leftRef = useRef(false);
   useEffect(() => { void loadSession(); }, []);
+  useEffect(() => { leftRef.current = false; return () => { leftRef.current = true; }; }, []);
   // 잠자기에서 깬 직후처럼 끊긴 동안 로그아웃하지 못했으면, 연결됐을 때 스스로 다시 시도한다(공용 PC에 로그인이 남지 않게).
   // 로그인을 보내는 중이면 하지 않는다. 늦게 닿은 로그아웃이 새 로그인을 끝낼 수 있다.
   useEffect(() => {
@@ -55,15 +62,21 @@ export function LoginPage() {
     setFormError(null);
     if (found.length) { focus(found[0].field); return; }
     setPending(true);
+    const submit = ++submits;
     try {
       const session = await login({ email: email.trim(), password });
+      // 답을 기다리다 나간 사이 다음 사람이 로그인을 눌렀다. 앞사람의 로그인은 쓰지 않고 끝낸다. 다음 로그인은 이 로그아웃을 기다린다(api.ts).
+      if (submit !== submits) { logout().catch(() => setLogoutFailed(!signedInSinceLogout())); return; }
+      // 뒤로 가기로 이 화면을 떠났어도 서버에는 로그인이 됐다. 로그인은 반영하고, 보고 있는 화면은 옮기지 않는다.
       setSession(session);
+      if (leftRef.current) return;
       const returnPath = landingPath(session, state.from);
       // 약국이 여러 곳이면 S-02를 거쳐 돌아간다. 운영자는 약국을 고르지 않는다.
       if (session.pharmacy || session.user.role === 'operator') navigate(returnPath, { replace: true });
       else navigate('/select-pharmacy', { replace: true, state: { from: returnPath } satisfies LoginState });
     } catch (cause) {
       setPending(false);
+      setResetBlocked(false);
       setPassword('');
       setFormError(loginErrorMessage(cause instanceof ApiError ? cause.kind : 'server'));
       requestAnimationFrame(() => formErrorRef.current?.focus());
@@ -144,7 +157,12 @@ export function LoginPage() {
           {pending ? '로그인 중…' : '로그인'}
         </Button>
       </form>
-      <p className="auth-links"><Link to="/password-reset">비밀번호를 잊으셨나요?</Link></p>
+      <div role="status" className="auth-status">
+        {resetBlocked && <p className="notice-inline" data-testid="login-busy">로그인을 확인하는 중이라 옮길 수 없습니다. 잠시 기다리세요.</p>}
+      </div>
+      <p className="auth-links">
+        <Link to="/password-reset" aria-disabled={pending || undefined} onClick={event => { if (pending) { event.preventDefault(); setResetBlocked(true); } }}>비밀번호를 잊으셨나요?</Link>
+      </p>
       {/* 회원가입은 없다. 계정은 관리약사의 이메일 초대로만 만든다(V1-106). 약국의 첫 관리약사 발급은 회의 안건 37. */}
       <p className="auth-signup-note muted small" data-testid="login-signup-note">
         {serverMode

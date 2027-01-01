@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
-import { expect, openUserMenu, test } from './fixtures';
-import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, feedOf, NOW, open, ph1, ph2, poll, popup, problem, readFailed, sounds, TODAY, type FakeServer } from './serverFixtures';
+import { chooseDecision, expect, openUserMenu, test } from './fixtures';
+import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, feedOf, NOW, open, ph1, ph2, poll, popup, problem, readFailed, sounds, TODAY, type FakeInspection, type FakeServer } from './serverFixtures';
 
 // 서버 모드의 실시간 검수(S-03)와 이상 알림. 백엔드 응답은 serverFixtures.ts가 흉내 낸다.
 // 3초마다 묻는 일을 기다리지 않도록 화면의 시계를 고정하고 앞으로 돌린다.
@@ -264,7 +264,7 @@ test('다른 탭에서 약국을 바꿨으면 이 탭도 따라가고 이유를 
   server.selected = ph2.id;
   await poll(page, server);
   await expect(page.getByTestId('topbar-pharmacy')).toHaveText(ph2.name);
-  await expect(page.locator('.flash-notice')).toContainText('다른 탭에서 약국을 바꿔');
+  await expect(page.locator('.flash-notice')).toContainText(`약국이 바뀌어 이 화면도 ${ph2.name}`);
   await expectUnconfirmed(page, 1);
   await expect(popup(page)).toHaveCount(0);
   await expect(problem(page)).toHaveCount(0);
@@ -486,6 +486,84 @@ test('스냅샷을 다시 받아도, 더 불러온 이전 미확인이 목록에
   await poll(page, server);
   await expect(rows).toHaveCount(44);
   await expect(popup(page)).toHaveCount(0);
+});
+
+/** 처음 화면에는 없는 오래된 약포지 한 개(기준을 배우는 중)와 manyUnconfirmed */
+async function openWithOldLearning(page: Page) {
+  let old!: FakeInspection;
+  const server = await open(page, server => { old = feedOf(server).pouch('learning', { quiet: true }); manyUnconfirmed(server); });
+  await expect(page.locator('.review-row')).toHaveCount(20);
+  return { server, old, more: page.getByRole('button', { name: '이전 미확인 더 보기' }) };
+}
+
+test('방금 이상으로 바뀐 약포지를 "이전 미확인 더 보기"로 먼저 받아도, 한 번 알린다', async ({ page }) => {
+  const { server, old, more } = await openWithOldLearning(page);
+  feedOf(server).update(old, 'anomaly');
+  await more.click();
+  await expect(page.locator('.review-row')).toHaveCount(46);
+  await expect(popup(page)).toHaveCount(0);
+  await poll(page, server);
+  await expect(popup(page)).toContainText(String(old.sequenceNo));
+  await page.getByRole('button', { name: '닫기' }).click();
+  await expect(popup(page)).toHaveCount(0);
+  // 이미 알린 약포지의 내용이 다시 바뀌어도 또 알리지 않는다.
+  feedOf(server).update(old, 'anomaly', { detectedCount: 2 });
+  await poll(page, server);
+  await expect(popup(page)).toHaveCount(0);
+  expect(await sounds(page)).toBe(1);
+});
+
+test('목록으로 먼저 본 새 이상을 판정했으면, 뒤늦게 온 이벤트로 다시 알리지 않는다', async ({ page }) => {
+  const { server, old, more } = await openWithOldLearning(page);
+  const feed = feedOf(server);
+  feed.update(old, 'anomaly');
+  await more.click();
+  await expect(page.locator('.review-row')).toHaveCount(46);
+  // 판정을 저장하면 바로 다시 묻는다. 그 답에 판정 전의 이벤트만 온다.
+  const late = feed.page(feed.seq - 1, 100);
+  await page.locator('.review-row').last().getByRole('link').click();
+  await chooseDecision(page, 'AI 오검출');
+  await page.getByLabel('메모').fill('확인함');
+  server.feedOverride.events = route => route.fulfill({ json: late });
+  await page.getByRole('button', { name: /판정 저장$/ }).click();
+  await expect(page).toHaveURL(/\/live$/);
+  await poll(page, server);
+  delete server.feedOverride.events;
+  await poll(page, server);
+  await expectUnconfirmed(page, 45);
+  await expect(popup(page)).toHaveCount(0);
+  expect(await sounds(page)).toBe(0);
+});
+
+test('"이전 미확인 더 보기"로 받은 옛 미확인은, 나중에 내용이 바뀌어도 새 이상으로 알리지 않는다', async ({ page }) => {
+  const { server, more } = await openWithOldLearning(page);
+  await more.click();
+  await expect(page.locator('.review-row')).toHaveCount(45);
+  await poll(page, server, 2);
+  feedOf(server).update(feedOf(server).items[1], 'anomaly', { detectedCount: 2 });
+  await poll(page, server);
+  await expectUnconfirmed(page, 45);
+  await expect(popup(page)).toHaveCount(0);
+});
+
+test('스냅샷을 다시 받는 사이 이상으로 바뀐 오래된 약포지도 한 번 알린다', async ({ page }) => {
+  const { server, old, more } = await openWithOldLearning(page);
+  // 보고 있던 가장 오래된 미확인까지만 다시 받는다. 그보다 오래된 것이 같은 페이지에 딸려 오게 한다.
+  const feed = feedOf(server);
+  server.feedOverride.unconfirmed = route => route.fulfill({ json: feed.unconfirmed(10, new URL(route.request().url()).searchParams.get('afterId')) });
+  await more.click();
+  await expect(page.locator('.review-row')).toHaveCount(30);
+  server.feedOverride.unconfirmed = route => {
+    // 스냅샷을 만든 뒤, 이어 받는 목록을 만들기 전에 바뀐다.
+    delete server.feedOverride.unconfirmed;
+    feed.update(old, 'anomaly');
+    return route.fulfill({ json: feed.unconfirmed(100, new URL(route.request().url()).searchParams.get('afterId')) });
+  };
+  await resnapshot(page, server);
+  await expect(page.locator('.review-row')).toHaveCount(46);
+  await poll(page, server);
+  await expect(popup(page)).toContainText(String(old.sequenceNo));
+  expect(await sounds(page)).toBe(1);
 });
 
 test('이전 미확인을 다시 받지 못해도, 실시간 갱신은 멈추지 않는다', async ({ page }) => {
