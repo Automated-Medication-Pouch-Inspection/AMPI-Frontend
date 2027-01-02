@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { chooseDecision, expect, openUserMenu, pagination, pick, query, resultHeading, resultRows, rightAfterNavigation, selectBox, test, waitLoaded } from './fixtures';
-import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, feedOf, open, PASSWORD, ph1, ph2, poll, popup, problem, readFailed, sounds, type FakeInspection, type FakeServer } from './serverFixtures';
+import { expectNoLayoutOrAxeProblem, expectUnconfirmed, fail, fakeServer, feedOf, open, PASSWORD, ph1, ph2, poll, popup, problem, readFailed, sounds, type FakeInspection, type FakeServer } from './serverFixtures';
 
 // 서버 모드의 약포지 판정(S-04)과 검수 이력(S-05). 백엔드 응답은 serverFixtures.ts가 흉내 낸다.
 
@@ -449,6 +449,49 @@ test('저장하는 중에 브라우저의 앞으로 가기로 약국 선택 화�
   await expect(page).toHaveURL(/\/live$/);
   await expect(savingDialog(page)).toHaveCount(0);
   await expect(page.locator('.flash-notice')).toContainText('#0001 판정이 저장됐습니다');
+});
+
+test('저장하는 중에 브라우저의 뒤로 가기로 로그인 화면에 가는 것도 막는다', async ({ page }) => {
+  const server = await fakeServer(page);
+  const item = feedOf(server).pouch('anomaly', { quiet: true });
+  await page.goto(`/inspections/${item.id}`);
+  await page.getByLabel('이메일').fill('tester@example.com');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await expect(saveButton(page)).toBeVisible();
+  const wait = held(route => route.fulfill(feedOf(server).save(item.id, route.request().postDataJSON())));
+  server.feedOverride[judgmentName(item)] = wait.handler;
+  await fillFalsePositive(page);
+  await saveButton(page).click();
+  await page.evaluate(() => history.back());
+  await expect(savingDialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/inspections\//);
+  wait.release();
+  await expect(page).toHaveURL(/\/live$/);
+  await expect(page.locator('.flash-notice')).toContainText('#0001 판정이 저장됐습니다');
+});
+
+test('저장 결과를 기다리며 다른 화면을 거쳐 로그인 화면에 나오면, "지금 로그아웃"도 저장이 끝날 때까지 막는다', async ({ page }) => {
+  const { server, item } = await openPouch(page);
+  const wait = held(route => route.fulfill(feedOf(server).save(item.id, route.request().postDataJSON())));
+  server.feedOverride[judgmentName(item)] = wait.handler;
+  await fillFalsePositive(page);
+  await saveButton(page).click();
+  await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+  await dialog(page).getByRole('button', { name: '이동' }).press('Enter');
+  await expect(page).toHaveURL(/\/history$/);
+  await page.goBack();
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByRole('button', { name: '지금 로그아웃' }).click();
+  await expect(savingDialog(page)).toBeVisible();
+  expect(server.signedIn).toBe(true);
+  wait.release();
+  await expect(savingDialog(page)).toHaveCount(0);
+  expect(item.version).toBe(1);
+  await page.getByRole('button', { name: '지금 로그아웃' }).click();
+  await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
 });
 
 // ── 약포지 불러오기 ──

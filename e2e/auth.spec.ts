@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { brandLink, chooseDecision, expect, openDevPanel, openUserMenu, softNavigate, test } from './fixtures';
+import { brandLink, chooseDecision, expect, openDevPanel, openUserMenu, softNavigate, stillSignedIn, test } from './fixtures';
 
 // 4-2단계: 로그인(S-01·V1-101), 비밀번호 재설정(S-01R·V1-102), 자동 로그아웃(V1-103), 약국 선택(S-02·V1-104),
 // 상단바 약국명·사용자 메뉴(V1-601·604), 401 재로그인·403 안내. 가상 인증 서버(src/mocks/mockAuth.ts) 기준.
@@ -194,6 +194,187 @@ test.describe('상단의 AMPI', () => {
       await page.getByRole('button', { name: '하나약국' }).click();
       await expect(page).toHaveURL(/\/inspections\/DEMO-008$/);
     });
+  });
+});
+
+test.describe('로그인한 뒤 뒤로 가기', () => {
+  test.use({ signedIn: false });
+  const person = (page: Page) => page.getByTestId('user-menu');
+  const countdown = (page: Page) => stillSignedIn(page).locator('.idle-countdown');
+  const keepUsing = (page: Page) => stillSignedIn(page).getByRole('button', { name: '계속 사용' });
+  /** 지금 화면에 머물 수도 있는 뒤로 가기. page.goBack은 화면이 바뀌기를 기다린다. */
+  const pressBack = (page: Page) => page.evaluate(() => history.back());
+
+  /** 로그인하지 않은 채 주소를 열고, 로그인해 그 화면으로 들어간다. */
+  async function enter(page: Page, url = '/live') {
+    await page.goto(url);
+    await login(page, 'choi@medilux.test');
+    await expect(person(page)).toHaveAttribute('aria-label', /최약사/);
+  }
+
+  test('보던 화면을 하나씩 거쳐 로그인 화면이 나오고, 앞으로 가기나 "계속 사용"으로 그대로 돌아온다', async ({ page }) => {
+    await enter(page);
+    await page.getByRole('link', { name: '검수 이력', exact: true }).click();
+    await expect(heading(page)).toHaveText('검수 이력');
+    await page.goBack();
+    await expect(heading(page)).toHaveText('실시간 검수');
+    await page.goBack();
+    await expect(heading(page)).toHaveText('로그인');
+    await expect(stillSignedIn(page)).toContainText('최약사님이 아직 로그인돼 있습니다');
+    await expect(stillSignedIn(page)).toContainText('뒤 자동으로 로그아웃됩니다');
+    await page.goForward();
+    await expect(heading(page)).toHaveText('실시간 검수');
+    await page.goBack();
+    await keepUsing(page).click();
+    await expect(heading(page)).toHaveText('실시간 검수');
+    await expect(person(page)).toHaveAttribute('aria-label', /최약사/);
+  });
+
+  test('30초가 지나면 로그아웃되고, 앞으로 가기를 눌러도 로그인 화면이다', async ({ page }) => {
+    await page.clock.install();
+    await enter(page);
+    await page.goBack();
+    await expect(stillSignedIn(page)).toBeVisible();
+    // 다음 사람이 이메일을 적는 중이어도 적은 글자와 입력 위치를 그대로 둔다.
+    await page.getByLabel('이메일').fill('kim@medilux.test');
+    await page.clock.fastForward(27_000);
+    await expect(countdown(page)).toHaveText(/^[123]초$/);
+    await page.clock.fastForward(4_000);
+    await expect(stillSignedIn(page)).toHaveCount(0);
+    await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
+    await expect(page.getByLabel('이메일')).toHaveValue('kim@medilux.test');
+    await expect(page.getByLabel('이메일')).toBeFocused();
+    await page.goForward();
+    await expect(heading(page)).toHaveText('로그인');
+    await expect(person(page)).toHaveCount(0);
+    await page.goto('/live');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('"지금 로그아웃"을 누르면 기다리지 않고 끝나고, 이메일 칸에서 시작한다', async ({ page }) => {
+    await enter(page);
+    await page.goBack();
+    await stillSignedIn(page).getByRole('button', { name: '지금 로그아웃' }).press('Enter');
+    await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
+    await expect(page.getByLabel('이메일')).toBeFocused();
+    await page.goForward();
+    await expect(heading(page)).toHaveText('로그인');
+    await expect(person(page)).toHaveCount(0);
+  });
+
+  test('약국이 여러 곳이면 약국 선택을 건너뛰고, 고르기 전이었으면 다시 고를 수 있다', async ({ page }) => {
+    await page.goto('/live');
+    await login(page, 'kim@medilux.test');
+    await expect(heading(page)).toHaveText('약국 선택');
+    await page.goBack();
+    await keepUsing(page).click();
+    await page.getByRole('button', { name: '메디약국' }).click();
+    await expect(heading(page)).toHaveText('실시간 검수');
+    await page.goBack();
+    await expect(heading(page)).toHaveText('로그인');
+    await expect(stillSignedIn(page)).toContainText('김약사님이');
+  });
+
+  test('운영자도 로그인 화면으로 나왔다가 콘솔로 돌아온다', async ({ page }) => {
+    await page.goto('/admin');
+    await login(page, 'oper@medilux.test');
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.goBack();
+    await expect(stillSignedIn(page)).toContainText('김운영님이');
+    await keepUsing(page).click();
+    await expect(page).toHaveURL(/\/admin$/);
+  });
+
+  test('다음 사람이 로그인하면 앞사람이 보던 화면이 아니라 처음 화면이 열린다', async ({ page }) => {
+    await enter(page, '/history?period=7d');
+    await page.goBack();
+    await expect(stillSignedIn(page)).toBeVisible();
+    await login(page, 'park@medilux.test');
+    await expect(person(page)).toHaveAttribute('aria-label', /박약사/);
+    await expect(page).toHaveURL(/\/live$/);
+  });
+
+  test('앞사람이 로그아웃한 뒤 로그인했으면, 더 뒤로 가거나 AMPI를 눌러도 로그인 화면에 머문다', async ({ page }) => {
+    await enter(page);
+    await page.getByRole('link', { name: '통계', exact: true }).click();
+    await expect(heading(page)).toHaveText('검수 통계');
+    await openUserMenu(page);
+    await page.getByRole('menuitem', { name: '로그아웃' }).click();
+    await login(page, 'park@medilux.test');
+    await expect(heading(page)).toHaveText('실시간 검수');
+    await page.goBack();
+    await expect(stillSignedIn(page)).toContainText('박약사님이');
+    for (const press of [() => pressBack(page), () => brandLink(page).click()]) {
+      await press();
+      await page.waitForTimeout(300);
+      await expect(heading(page)).toHaveText('로그인');
+      await expect(stillSignedIn(page)).toBeVisible();
+    }
+    await keepUsing(page).click();
+    await expect(heading(page)).toHaveText('실시간 검수');
+    await expect(person(page)).toHaveAttribute('aria-label', /박약사/);
+  });
+
+  test('자동 로그아웃된 뒤 다시 로그인했어도 로그인 화면이 나오고, 지난 안내는 남지 않는다', async ({ page }) => {
+    await page.clock.install();
+    await enter(page, '/history?period=7d');
+    await page.clock.fastForward(15 * 60_000);
+    await expect(page.getByTestId('login-reason')).toContainText('자동으로 로그아웃했습니다');
+    await login(page, 'choi@medilux.test');
+    await expect(page).toHaveURL(/\/history\?period=7d$/);
+    await pressBack(page);
+    await expect(stillSignedIn(page)).toContainText('최약사님이 아직 로그인돼 있습니다');
+    await expect(page.getByTestId('login-reason')).toHaveCount(0);
+    await keepUsing(page).click();
+    await expect(page).toHaveURL(/\/history\?period=7d$/);
+  });
+
+  test('비밀번호 재설정으로 가면 남아 있던 로그인을 끝낸다', async ({ page }) => {
+    await enter(page);
+    await page.goBack();
+    await expect(stillSignedIn(page)).toBeVisible();
+    await page.getByRole('link', { name: '비밀번호를 잊으셨나요?' }).click();
+    await expect(heading(page)).toHaveText('비밀번호 재설정');
+    await page.goto('/live');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('저장하지 않은 판정이 있으면 로그인 화면으로 나가기 전에 묻는다', async ({ page }) => {
+    await enter(page, '/inspections/DEMO-001');
+    await page.getByLabel('메모').fill('확인 중');
+    await pressBack(page);
+    await expect(page.getByRole('dialog')).toContainText('저장하지 않은 판정이 있습니다');
+    await page.getByRole('button', { name: '계속 입력' }).press('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByLabel('메모')).toHaveValue('확인 중');
+    await pressBack(page);
+    await page.getByRole('button', { name: '저장하지 않고 이동' }).press('Enter');
+    await expect(heading(page)).toHaveText('로그인');
+    await expect(stillSignedIn(page)).toBeVisible();
+  });
+
+  test('새로고침해도 로그인 화면에 머물고 남은 시간을 이어서 센다', async ({ page }) => {
+    await page.clock.install();
+    await enter(page);
+    await page.goBack();
+    await expect(stillSignedIn(page)).toBeVisible();
+    await page.clock.fastForward(18_000);
+    await page.reload();
+    await expect(countdown(page)).toHaveText(/^1[12]초$/);
+    // 안내의 버튼에 있던 키보드 위치는 안내가 사라져도 잃지 않는다.
+    await keepUsing(page).focus();
+    await page.clock.fastForward(13_000);
+    await expect(page.getByTestId('login-reason')).toHaveText('로그아웃했습니다.');
+    await expect(page.getByLabel('이메일')).toBeFocused();
+  });
+
+  test('컴퓨터 시계가 뒤로 가도 30초보다 오래 남겨 두지 않는다', async ({ page }) => {
+    await enter(page);
+    await page.goBack();
+    await expect(stillSignedIn(page)).toBeVisible();
+    await page.evaluate(() => localStorage.setItem('medilux.leftAt', String(Date.now() + 3_600_000)));
+    await page.reload();
+    await expect(countdown(page)).toHaveText(/^(30|2\d)초$/);
   });
 });
 

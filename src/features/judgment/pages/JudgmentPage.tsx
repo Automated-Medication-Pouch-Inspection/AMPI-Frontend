@@ -196,8 +196,8 @@ function JudgmentScreen({ id }: { id: string }) {
   useEffect(() => {
     // 확인 창이 떠 있는 동안 뒤로 가기를 또 눌러도 창은 하나만 띄운다.
     if (blocker.state !== 'blocked' || leaveOpenRef.current) return;
-    // 앞으로 가기로 약국 선택 화면에 가는 것도 약국 변경이다. 그 화면에서는 저장 결과를 알릴 수 없다.
-    if (savingRef.current && blocker.location.pathname === '/select-pharmacy') {
+    // 뒤로·앞으로 가기로 약국 선택이나 로그인 화면에 가는 것도 약국 변경·로그아웃이다. 그 화면에서는 저장 결과를 알릴 수 없다.
+    if (savingRef.current && ['/select-pharmacy', '/login'].includes(blocker.location.pathname)) {
       requestExit(() => undefined);
       blocker.reset();
       return;

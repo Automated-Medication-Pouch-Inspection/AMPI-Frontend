@@ -7,8 +7,11 @@ import { useSession } from '../../features/auth/sessionStore';
  * 이미 그 화면이면 움직이지 않는다. 로그인 화면의 안내와 로그인한 뒤 돌아갈 주소(location.state)를 잃지 않게 한다.
  */
 export function BrandLink({ className = 'brand' }: { className?: string }) {
-  const home = homePath(useSession());
-  const here = createPath(useLocation()) === home;
+  const session = useSession();
+  const location = useLocation();
+  // 로그인 화면에서는 로그인이 남아 있어도 들어가지 않는다(뒤로 가기로 나온 경우). 들어가는 버튼은 따로 있다(StillSignedIn).
+  const home = location.pathname === '/login' ? '/login' : homePath(session);
+  const here = createPath(location) === home;
   return (
     <Link
       to={home}

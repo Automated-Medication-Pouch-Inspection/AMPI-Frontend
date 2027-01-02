@@ -486,7 +486,7 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
     border-radius: 14px; padding-inline: 12px; font-size: 15px;
   }
   .review-row .status-tag { justify-self: end; }
-  .save-row .ant-btn, .auth-card .ant-btn-primary {
+  .save-row .ant-btn, .auth-card form .ant-btn-primary {
     min-height: 56px; font-size: 17px; font-weight: 700; border-radius: 16px;
   }
   .filter-actions .ant-btn, .stats-export .ant-btn, .device-controls .ant-btn,

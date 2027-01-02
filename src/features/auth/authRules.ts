@@ -6,6 +6,8 @@ import type { Session, SessionRole, SignOutReason } from './types';
 /** 임시값(회의 안건): 자동 로그아웃 15분, 끝나기 60초 전 경고. 조제실 공용 PC 기준. */
 export const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 export const IDLE_WARNING_MS = 60 * 1000;
+/** 임시값: 로그인한 뒤 뒤로 가기로 로그인 화면에 나왔을 때 로그인을 남겨 두는 시간. 실수로 눌렀으면 이 안에 돌아간다(WCAG 2.2.1은 20초 이상). */
+export const LEAVE_GRACE_MS = 30 * 1000;
 
 /** 임시값(회의 안건): 8자 이상, 영문·숫자 포함. 최종 규칙은 서버가 검사한다(422). */
 export const PASSWORD_RULE_TEXT = '8자 이상, 영문과 숫자를 함께 넣으세요.';
