@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useBlocker, useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { ApiError } from '../../../lib/api/client';
 import { serverMode } from '../../../lib/api/mode';
@@ -24,12 +24,19 @@ export function PharmacySelectPage() {
   const returnState = loginState?.fromState ?? null;
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** 바꾸는 중에 돌아가기를 눌렀는지. 이유를 알린다. */
+  /** 바꾸는 중에 돌아가기나 상단의 AMPI를 눌렀는지. 이유를 알린다. */
   const [backBlocked, setBackBlocked] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   // 화면을 떠났거나(로그아웃, 뒤로 가기) 로그인이 만료됐으면 요청을 끊는다. 늦게 온 답이 앞사람의 화면을 다시 열거나 새 로그인을 끝내지 않게 한다.
   useEffect(() => () => requestRef.current?.abort(), [expired]);
+  // 바꾸는 중에는 상단의 AMPI를 눌러도 나가지 않고, 돌아가기를 눌렀을 때처럼 이유를 알린다. 브라우저의 뒤로 가기는 막지 않는다.
+  const blocker = useBlocker(({ historyAction }) => pendingId !== null && historyAction === 'PUSH');
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    setBackBlocked(true);
+    blocker.reset();
+  }, [blocker]);
 
   if (!session) return null;
   // 운영자는 약국에 소속되지 않으므로 고를 약국이 없다.

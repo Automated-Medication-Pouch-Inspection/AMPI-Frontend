@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { setUnauthorizedHandler } from '../../lib/api/client';
-import { fetchSession } from './api';
-import { onSignInElsewhere } from './tabSync';
+import { fetchSession, logout } from './api';
+import { LEAVE_GRACE_MS } from './authRules';
+import { leftUnused, onSignInElsewhere, shareLeft } from './tabSync';
 import type { Session, SignOutReason } from './types';
 
 // 로그인 세션(메모리). 새로고침하면 fetchSession으로 서버에 다시 묻는다. 세션은 브라우저 저장소에 쓰지 않는다.
@@ -37,11 +38,22 @@ export function onPharmacyChange(listener: () => void) {
   });
 }
 
+/** 로그인 화면에 나와 시간을 세다가 탭을 닫았으면, 다음에 열 때 그 로그인을 이어 쓰지 않고 끝낸다(StillSignedIn). */
+async function endIfLeft(session: Session | null) {
+  const now = Date.now();
+  const leftAt = leftUnused(now);
+  if (!session || leftAt === null || now - leftAt < LEAVE_GRACE_MS) return session;
+  await logout();
+  shareLeft(null);
+  return null;
+}
+
 /** 앱을 열 때 한 번 서버에 세션을 묻는다. 실패하면 다시 시도할 수 있다. */
 export function loadSession(force = false) {
   if (loading && !force) return loading;
   if (force) set({ status: 'loading' });
   loading = fetchSession()
+    .then(endIfLeft)
     .then(session => set(session ? { status: 'authenticated', session, expired: false } : { status: 'anonymous' }))
     .catch(() => { loading = null; set({ status: 'error' }); });
   return loading;
@@ -90,7 +102,7 @@ onSignInElsewhere(() => {
 
 export function useAuth() { return useSyncExternalStore(subscribeAuth, getAuthState, getAuthState); }
 
-/** 보호된 화면(RequirePharmacy 안)에서만 쓴다. 세션이 없으면 null. */
+/** 로그인한 세션. 로그인하지 않았거나 확인하는 중이면 null(RequirePharmacy 안에서는 항상 있다). */
 export function useSession(): Session | null {
   const auth = useAuth();
   return auth.status === 'authenticated' ? auth.session : null;

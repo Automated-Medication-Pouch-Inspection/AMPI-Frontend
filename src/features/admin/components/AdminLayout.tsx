@@ -1,6 +1,7 @@
 import { Alert, Button, Result, Skeleton } from 'antd';
 import { useState } from 'react';
 import { Link, Outlet } from 'react-router-dom';
+import { BrandLink } from '../../../components/layout/BrandLink';
 import { ConnectionBanner } from '../../../components/ui/ConnectionBanner';
 import { DemoNotice } from '../../../components/ui/DemoNotice';
 import { useApiData } from '../../../hooks/useApiData';
@@ -32,7 +33,7 @@ export function AdminLayout() {
       <header className="topbar">
         <div className="topbar-main">
           <div className="topbar-brand">
-            <strong className="brand" translate="no">AMPI</strong>
+            <BrandLink />
             <span className="product-name">운영자 콘솔</span>
           </div>
           <div className="topbar-right">

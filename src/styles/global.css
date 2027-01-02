@@ -27,7 +27,8 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .topbar { background: var(--surface); padding: 0 28px; border-bottom: 1px solid var(--border); }
 .topbar-main { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 64px; }
 .topbar-brand { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-.brand { font-size: 22px; font-weight: 700; }
+/* 누르면 처음 화면으로 간다. 모양은 글자 그대로 두고, 누르는 높이만 44px 이상으로 넓힌다(음수 바깥 여백으로 배치는 그대로). */
+.brand { padding-block: 12px; margin-block: -12px; color: inherit; font-size: 22px; font-weight: 700; text-decoration: none; }
 .product-name { font-weight: 650; white-space: nowrap; }
 .topbar-right { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 14px; white-space: nowrap; }
 .device-summary.warn { color: var(--warn); font-weight: 600; }
@@ -79,6 +80,8 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .summary-card { display: grid; gap: 6px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .summary-card.emphasis { border-color: var(--danger-border-soft); }
+a.summary-card { color: inherit; text-decoration: none; }
+a.summary-card:hover { border-color: var(--primary); }
 .metric-label, .summary-card small { color: var(--muted); }
 .metric-value { font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .device-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -483,7 +486,7 @@ body:has(.alert-popup) .main-content { padding-bottom: 320px; }
     border-radius: 14px; padding-inline: 12px; font-size: 15px;
   }
   .review-row .status-tag { justify-self: end; }
-  .save-row .ant-btn, .auth-card .ant-btn-primary {
+  .save-row .ant-btn, .auth-card form .ant-btn-primary {
     min-height: 56px; font-size: 17px; font-weight: 700; border-radius: 16px;
   }
   .filter-actions .ant-btn, .stats-export .ant-btn, .device-controls .ant-btn,

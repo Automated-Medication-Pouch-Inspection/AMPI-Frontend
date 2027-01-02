@@ -9,6 +9,8 @@ export interface LoginState {
   from?: string;
   /** 돌아갈 화면의 location.state(예: S-04 진입 경로). 약국 변경 후 그대로 돌려준다. */
   fromState?: unknown;
+  /** 이 로그인 화면에서 로그인해 들어갔다. 뒤로 가기로 돌아오면 바로 들여보내지 않고 StillSignedIn을 보여 준다. */
+  entered?: boolean;
 }
 
 /**

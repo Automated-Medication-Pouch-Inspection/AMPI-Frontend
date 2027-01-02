@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom';
+import { BrandLink } from '../../../components/layout/BrandLink';
 import { serverMode } from '../../../lib/api/mode';
 import { DevAuthPanel } from '../../../mocks/DevAuthPanel';
 
@@ -8,8 +9,8 @@ export function AuthLayout() {
   return (
     <div className="auth-shell">
       <header className="auth-header">
-        <strong className="brand" translate="no">AMPI</strong>
-        <strong className="brand mobile-brand" translate="no">AMPI</strong>
+        <BrandLink />
+        <BrandLink className="brand mobile-brand" />
         <span className="product-name">약포장 검수</span>
       </header>
       <main id="main-content" className="auth-main" tabIndex={-1}>

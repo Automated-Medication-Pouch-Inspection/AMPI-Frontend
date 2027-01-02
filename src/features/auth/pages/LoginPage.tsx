@@ -10,8 +10,9 @@ import { landingPath, loginErrorMessage, signOutMessage, validateLogin, type Aut
 import { FormField } from '../../../components/form/FormField';
 import { PasswordInput } from '../../../components/form/PasswordInput';
 import { SessionLoading } from '../components/RouteGuards';
-import { loadSession, setLogoutFailed, setSession, useAuth } from '../sessionStore';
-import type { LoginState } from '../useSignOut';
+import { StillSignedIn } from '../components/StillSignedIn';
+import { clearSession, loadSession, setLogoutFailed, setSession, useAuth } from '../sessionStore';
+import { useSignOut, type LoginState } from '../useSignOut';
 
 /** 로그인을 누른 횟수. 이 화면을 떠났다 돌아와 다음 사람이 로그인했는지 본다. */
 let submits = 0;
@@ -22,6 +23,7 @@ export function LoginPage() {
   const auth = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const signOut = useSignOut();
   const state = (location.state ?? {}) as LoginState;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,6 +37,8 @@ export function LoginPage() {
   const passwordRef = useRef<InputRef>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
   const logoutFailed = auth.status === 'anonymous' && Boolean(auth.logoutFailed);
+  /** 로그인한 뒤 뒤로 가기로 돌아와 아직 남아 있는 로그인 */
+  const leftover = auth.status === 'authenticated' && state.entered && !pending ? auth : null;
   const leftRef = useRef(false);
   useEffect(() => { void loadSession(); }, []);
   useEffect(() => { leftRef.current = false; return () => { leftRef.current = true; }; }, []);
@@ -47,12 +51,28 @@ export function LoginPage() {
     return () => window.removeEventListener('online', retry);
   });
 
+  useEffect(() => {
+    // 다른 탭에서 다른 사람이 로그인했다.
+    if (leftover?.expired) endLeftover();
+    // 로그인이 끝난 뒤 돌아왔다. 표시를 지워, 다른 탭에서 로그인한 뒤 새로고침해도 그 로그인을 끝내려 하지 않게 한다.
+    if (auth.status === 'anonymous' && state.entered) navigate('/login', { replace: true });
+  });
+
   if (auth.status === 'loading') return <SessionLoading />;
   // 이미 로그인했으면 로그인 화면을 건너뛴다(약국을 아직 고르지 않았으면 RequirePharmacy가 S-02로 보낸다).
-  if (auth.status === 'authenticated' && !pending) return <Navigate to={landingPath(auth.session, state.from)} replace />;
+  if (auth.status === 'authenticated' && !pending && !leftover) return <Navigate to={landingPath(auth.session, state.from)} replace />;
 
   const errorFor = (field: FieldName) => errors.find(error => error.field === field)?.message;
   const focus = (field: FieldName) => (field === 'email' ? emailRef : passwordRef).current?.focus();
+
+  /** 남아 있던 로그인을 끝낸다. 이미 만료됐으면 서버에 보내지 않는다. 보내면 그사이 다른 탭에서 새로 한 로그인이 끝난다. */
+  function endLeftover(refocus = false) {
+    if (!leftover) return;
+    if (leftover.expired) clearSession({ reason: 'logged-out' });
+    else signOut('logged-out');
+    navigate('/login', { replace: true, state: { reason: 'logged-out' } satisfies LoginState });
+    if (refocus) focus('email');
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -61,6 +81,7 @@ export function LoginPage() {
     setErrors(found);
     setFormError(null);
     if (found.length) { focus(found[0].field); return; }
+    endLeftover();
     setPending(true);
     const submit = ++submits;
     try {
@@ -71,9 +92,11 @@ export function LoginPage() {
       setSession(session);
       if (leftRef.current) return;
       const returnPath = landingPath(session, state.from);
+      // 로그인 화면을 방문 기록에 남겨, 들어간 화면에서 뒤로 가면 돌아오게 한다. 돌아갈 주소와 안내는 이번에 썼으므로 지운다.
+      navigate('/login', { replace: true, state: { entered: true } satisfies LoginState });
       // 약국이 여러 곳이면 S-02를 거쳐 돌아간다. 운영자는 약국을 고르지 않는다.
-      if (session.pharmacy || session.user.role === 'operator') navigate(returnPath, { replace: true });
-      else navigate('/select-pharmacy', { replace: true, state: { from: returnPath } satisfies LoginState });
+      if (session.pharmacy || session.user.role === 'operator') navigate(returnPath);
+      else navigate('/select-pharmacy', { state: { from: returnPath } satisfies LoginState });
     } catch (cause) {
       setPending(false);
       setResetBlocked(false);
@@ -104,6 +127,7 @@ export function LoginPage() {
       <h1>로그인</h1>
       <p className="muted">약국에서 받은 계정의 이메일과 비밀번호를 입력하세요.</p>
       <div role="status" className="auth-status">
+        {leftover && !leftover.expired && <StillSignedIn name={leftover.session.user.name} onEnd={endLeftover} />}
         {logoutFailed && (
           <div className="notice-inline warning" data-testid="logout-failed">
             <strong>서버에서 로그아웃하지 못했습니다</strong>
@@ -161,7 +185,7 @@ export function LoginPage() {
         {resetBlocked && <p className="notice-inline" data-testid="login-busy">로그인을 확인하는 중이라 옮길 수 없습니다. 잠시 기다리세요.</p>}
       </div>
       <p className="auth-links">
-        <Link to="/password-reset" aria-disabled={pending || undefined} onClick={event => { if (pending) { event.preventDefault(); setResetBlocked(true); } }}>비밀번호를 잊으셨나요?</Link>
+        <Link to="/password-reset" aria-disabled={pending || undefined} onClick={event => { if (pending) { event.preventDefault(); setResetBlocked(true); } else endLeftover(); }}>비밀번호를 잊으셨나요?</Link>
       </p>
       {/* 회원가입은 없다. 계정은 관리약사의 이메일 초대로만 만든다(V1-106). 약국의 첫 관리약사 발급은 회의 안건 37. */}
       <p className="auth-signup-note muted small" data-testid="login-signup-note">

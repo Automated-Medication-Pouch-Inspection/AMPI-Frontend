@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, OPERATOR_SESSION, openDevPanel, openUserMenu, pick, setDevCheckbox, softNavigate, test } from './fixtures';
+import { brandLink, expect, OPERATOR_SESSION, openDevPanel, openUserMenu, pick, setDevCheckbox, softNavigate, test } from './fixtures';
 
 // 6단계 운영자 콘솔(S-13, V1-901~905). 가상 운영자 서버(src/mocks/mockAdmin.ts) 기준 12곳·24대·검수 중단 2대.
 // 시연 계정: oper@medilux.test(운영자), choi@medilux.test(약사), 비밀번호 공통 medilux123(테스트 값).
@@ -61,6 +61,26 @@ test.describe('로그인과 권한', () => {
 test('관리약사도 콘솔을 볼 수 없다(403)', async ({ page }) => {
   await page.goto('/admin/devices/ph-lux-2');
   await expect(heading(page)).toHaveText('운영자만 운영자 콘솔을 볼 수 있습니다');
+});
+
+test('콘솔 주소로 들어온 약사가 상단의 AMPI를 누르면 실시간 검수로 간다', async ({ page }) => {
+  await page.goto('/admin');
+  await expect(heading(page)).toHaveText('운영자만 운영자 콘솔을 볼 수 있습니다');
+  await brandLink(page).click();
+  await expect(page).toHaveURL(/\/live$/);
+});
+
+test.describe('운영자의 AMPI', () => {
+  test.use({ session: OPERATOR_SESSION });
+
+  test('원격 점검에서 누르면 조건을 지운 콘솔 첫 화면으로 간다', async ({ page }) => {
+    await openConsole(page, '/admin?status=check');
+    await rows(page).first().getByRole('link').click();
+    await expect(heading(page)).toContainText('원격 점검');
+    await brandLink(page).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(heading(page)).toHaveText('운영자 콘솔');
+  });
 });
 
 test('콘솔에서 바꾼 장비 상태가 약국 화면에도 이어진다', async ({ page }) => {
