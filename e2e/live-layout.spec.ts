@@ -60,6 +60,25 @@ test.describe('S-03 실시간 검수 배치', () => {
   });
 });
 
+test.describe('S-03 숫자 칸에서 검수 이력으로', () => {
+  // 미확인은 날짜와 상관없이 세므로 이력에서 고를 수 있는 가장 긴 기간으로 연다.
+  const cards = [
+    ['오늘 검수한 약포지', 'summary-today', /\/history$/, '적용 조건: 오늘 · 최신순'],
+    ['AI 이상 가능성', 'summary-suspected', /\/history\?ai=suspected$/, '적용 조건: 오늘 · AI 이상 가능성 · 최신순'],
+    ['미확인 이상', 'summary-unconfirmed', /\/history\?period=30d&unconfirmed=1$/, '적용 조건: 최근 30일 · 미확인만 · 최신순'],
+  ] as const;
+  for (const [label, id, url, conditions] of cards) {
+    test(`${label} 칸을 누르면 그 숫자만큼의 약포지가 나온다`, async ({ page }) => {
+      await page.goto('/live');
+      const count = await page.getByTestId(id).innerText();
+      await page.getByRole('link', { name: new RegExp(`^${label} .*검수 이력 보기$`) }).click();
+      await expect(page).toHaveURL(url);
+      await expect(page.getByRole('heading', { name: `조회 결과 ${count}건` })).toBeVisible();
+      await expect(page.locator('.result-summary')).toContainText(conditions);
+    });
+  }
+});
+
 test.describe('S-03 고른 장비 기억', () => {
   const card = (page: Page, id: string) => page.getByTestId(`device-card-${id}`);
   async function expectSecond(page: Page) {

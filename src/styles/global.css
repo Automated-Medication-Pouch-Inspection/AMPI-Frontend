@@ -79,6 +79,8 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .summary-card { display: grid; gap: 6px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .summary-card.emphasis { border-color: var(--danger-border-soft); }
+a.summary-card { color: inherit; text-decoration: none; }
+a.summary-card:hover { border-color: var(--primary); }
 .metric-label, .summary-card small { color: var(--muted); }
 .metric-value { font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .device-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
