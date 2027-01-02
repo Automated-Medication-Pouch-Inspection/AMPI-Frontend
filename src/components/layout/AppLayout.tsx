@@ -19,6 +19,7 @@ import { DevMockPanel } from '../../mocks/DevMockPanel';
 import { UserMenu } from '../../features/auth/components/UserMenu';
 import { settingsEntry } from '../../features/settings/settingsEntry';
 import { useSession } from '../../features/auth/sessionStore';
+import { BrandLink } from './BrandLink';
 
 const tabIcons = {
   '/live': ScanOutlined,
@@ -101,8 +102,8 @@ export function AppLayout() {
       <header className="topbar">
         <div className="topbar-main">
           <div className="topbar-brand">
-            <strong className="brand" translate="no">AMPI</strong>
-            <strong className="brand mobile-brand" translate="no">AMPI</strong>
+            <BrandLink />
+            <BrandLink className="brand mobile-brand" />
             <span className="product-name">약포장 검수</span>
           </div>
           <div className="topbar-right">

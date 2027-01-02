@@ -60,6 +60,9 @@ export async function waitLoaded(page: Page) {
   await expect(resultHeading(page)).toContainText('조회 결과');
 }
 
+/** 상단의 AMPI. 누르면 처음 화면(약사는 실시간 검수, 운영자는 콘솔, 로그인 전에는 로그인)으로 간다. */
+export const brandLink = (page: Page) => page.getByRole('link', { name: 'AMPI 처음 화면으로' });
+
 /** antd Select에서 옵션 고르기. id는 Select 안 input의 id. */
 export async function pick(page: Page, id: string, option: string) {
   await page.locator('.ant-select').filter({ has: page.locator(`#${id}`) }).click();

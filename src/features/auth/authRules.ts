@@ -99,5 +99,12 @@ export function landingPath(session: Session, from: unknown): string {
   return session.user.role === 'operator' && !isOperatorPath(path) ? OPERATOR_HOME : path;
 }
 
+/** 상단의 AMPI를 누르면 갈 처음 화면. 로그인하기 전에는 로그인, 약국을 고르기 전에는 약국 선택이다. */
+export function homePath(session: Session | null): string {
+  if (!session) return '/login';
+  if (session.user.role !== 'operator' && !session.pharmacy) return '/select-pharmacy';
+  return landingPath(session, null);
+}
+
 const roleLabels: Record<SessionRole, string> = { manager: '관리약사', pharmacist: '약사', operator: '운영자' };
 export function roleLabel(role: SessionRole) { return roleLabels[role]; }

@@ -90,7 +90,7 @@ onSignInElsewhere(() => {
 
 export function useAuth() { return useSyncExternalStore(subscribeAuth, getAuthState, getAuthState); }
 
-/** 보호된 화면(RequirePharmacy 안)에서만 쓴다. 세션이 없으면 null. */
+/** 로그인한 세션. 로그인하지 않았거나 확인하는 중이면 null(RequirePharmacy 안에서는 항상 있다). */
 export function useSession(): Session | null {
   const auth = useAuth();
   return auth.status === 'authenticated' ? auth.session : null;

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { chooseDecision, expect, openDevPanel, openUserMenu, softNavigate, test } from './fixtures';
+import { brandLink, chooseDecision, expect, openDevPanel, openUserMenu, softNavigate, test } from './fixtures';
 
 // 4-2단계: 로그인(S-01·V1-101), 비밀번호 재설정(S-01R·V1-102), 자동 로그아웃(V1-103), 약국 선택(S-02·V1-104),
 // 상단바 약국명·사용자 메뉴(V1-601·604), 401 재로그인·403 안내. 가상 인증 서버(src/mocks/mockAuth.ts) 기준.
@@ -143,6 +143,57 @@ test.describe('약국 선택(S-02)', () => {
     await expect(page).toHaveURL(/\/login$/);
     await page.goto('/live');
     await expect(page).toHaveURL(/\/login$/);
+  });
+});
+
+test.describe('상단의 AMPI', () => {
+  test('만료돼 돌아온 로그인 화면에서 눌러도 안내·입력한 이메일·돌아갈 화면이 남는다', async ({ page }) => {
+    await page.goto('/history?period=7d');
+    await expect(page.locator('#history-result-title')).toContainText('조회 결과');
+    await openDevPanel(page);
+    await page.getByRole('button', { name: '서버 세션 만료(다음 요청부터 401)' }).click();
+    await page.getByRole('button', { name: '조회', exact: true }).click();
+    await page.getByRole('button', { name: '다시 로그인' }).click();
+    await expect(page.getByTestId('login-reason')).toContainText('로그인이 만료됐습니다');
+    await page.getByLabel('이메일').fill('choi@medilux.test');
+    await brandLink(page).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByTestId('login-reason')).toContainText('로그인이 만료됐습니다');
+    await expect(page.getByLabel('이메일')).toHaveValue('choi@medilux.test');
+    await login(page, 'choi@medilux.test');
+    await expect(page).toHaveURL(/\/history\?period=7d$/);
+  });
+
+  test('약국 변경 화면에서 누르면 약국을 바꾸지 않고 실시간 검수로 간다', async ({ page }) => {
+    await page.goto('/history');
+    await openUserMenu(page);
+    await page.getByRole('menuitem', { name: '약국 변경' }).click();
+    await expect(heading(page)).toHaveText('약국 선택');
+    await brandLink(page).click();
+    await expect(page).toHaveURL(/\/live$/);
+    await expect(page.getByTestId('topbar-pharmacy')).toHaveText('메디약국');
+  });
+
+  test.describe('로그인하기 전', () => {
+    test.use({ signedIn: false });
+
+    test('비밀번호 재설정에서 누르면 로그인 화면으로 간다', async ({ page }) => {
+      await page.goto('/password-reset');
+      await expect(heading(page)).toHaveText('비밀번호 재설정');
+      await brandLink(page).click();
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(heading(page)).toHaveText('로그인');
+    });
+
+    test('약국을 아직 고르지 않았으면 약국 선택에 머물고, 고르면 열려던 화면으로 간다', async ({ page }) => {
+      await page.goto('/inspections/DEMO-008');
+      await login(page, 'kim@medilux.test');
+      await expect(heading(page)).toHaveText('약국 선택');
+      await brandLink(page).click();
+      await expect(page).toHaveURL(/\/select-pharmacy$/);
+      await page.getByRole('button', { name: '하나약국' }).click();
+      await expect(page).toHaveURL(/\/inspections\/DEMO-008$/);
+    });
   });
 });
 

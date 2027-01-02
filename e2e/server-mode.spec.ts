@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
-import { expect, openUserMenu, test } from './fixtures';
+import { brandLink, expect, openUserMenu, test } from './fixtures';
 import { fail, fakeServer, PASSWORD, ph1, ph2, signIn, type FakeServer } from './serverFixtures';
 
 // 서버 모드(VITE_API_MODE=server)의 로그인·복원·약국 선택·로그아웃과 연결 전 화면.
@@ -446,6 +446,27 @@ test.describe('약국을 고르는 답이 늦게 올 때', () => {
     await expect(page.getByTestId('pharmacy-busy')).toHaveCount(0);
     await page.getByRole('button', { name: '선택하지 않고 돌아가기' }).click();
     await expect(page).toHaveURL(/\/history/);
+    await expect(topPharmacy(page)).toHaveText(ph1.name);
+  });
+
+  test('바꾸는 중에 상단의 AMPI를 눌러도 나가지 않고 이유를 알린 뒤, 끝나면 고른 약국으로 들어간다', async ({ page }) => {
+    const { put } = await changing(page, server => { server.selected = ph2.id; return sessionOf('first', ph2); });
+    await brandLink(page).click();
+    await expect(page.getByTestId('pharmacy-busy')).toContainText('약국을 바꾸는 중');
+    await expect(page).toHaveURL(/\/select-pharmacy$/);
+    await put.answer(page);
+    await expect(topPharmacy(page)).toHaveText(ph2.name);
+    await expect(page).toHaveURL(/\/history/);
+  });
+
+  test('바꾸지 못했으면 상단의 AMPI로 나갈 수 있다', async ({ page }) => {
+    const { put } = await changing(page, () => ({ status: 500, json: { detail: 'internal' } }));
+    await brandLink(page).click();
+    await put.answer(page);
+    await expect(page.getByTestId('pharmacy-error')).toBeVisible();
+    await expect(page.getByTestId('pharmacy-busy')).toHaveCount(0);
+    await brandLink(page).click();
+    await expect(page).toHaveURL(/\/live$/);
     await expect(topPharmacy(page)).toHaveText(ph1.name);
   });
 

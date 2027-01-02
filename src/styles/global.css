@@ -27,7 +27,8 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-vis
 .topbar { background: var(--surface); padding: 0 28px; border-bottom: 1px solid var(--border); }
 .topbar-main { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 64px; }
 .topbar-brand { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-.brand { font-size: 22px; font-weight: 700; }
+/* 누르면 처음 화면으로 간다. 모양은 글자 그대로 두고, 누르는 높이만 44px 이상으로 넓힌다(음수 바깥 여백으로 배치는 그대로). */
+.brand { padding-block: 12px; margin-block: -12px; color: inherit; font-size: 22px; font-weight: 700; text-decoration: none; }
 .product-name { font-weight: 650; white-space: nowrap; }
 .topbar-right { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 14px; white-space: nowrap; }
 .device-summary.warn { color: var(--warn); font-weight: 600; }
